@@ -922,7 +922,7 @@ function measure(v){
    这就是"第一眼好看"的来源：不是模型精，是光把她托起来了。 */
 const STYLES = {
   cine: { label:'电影感', color:0xfff4ea, shift:0.20,  toony:0.52, shade:0x6a5f78, gi:0.44,
-          rim:0xffd9b0, rimPow:2.3, rimLift:0.02, rimMix:0.82, outW:0.0006, outC:0x3d3340,
+          rim:0x000000, rimPow:2.3, rimLift:0.00, rimMix:0.00, outW:0.0006, outC:0x3d3340,   // rim 三項歸零：關掉不靠場景燈的參數輪廓自發光
           keyC:0xffcf9e, keyI:9, expo:1.18,
           rimI:1.5, rimC:0xffe4c8,
           hemi:0.16, sunI:4.4, fillI:0.16, bncI:0.18, shRad:4.2,
@@ -1019,6 +1019,10 @@ function styleChar(v){
       } else if(m.color){
         m.color.multiply(new THREE.Color(0xfff0e2));
       }
+      // 關掉模型自帶的自發光（這個 VRM 的 Hair_00_HAIR 帶橘色 emissive 和發光貼圖）
+      m.emissive?.setHex(0x000000);
+      if('emissiveIntensity' in m) m.emissiveIntensity = 0;
+      if(m.emissiveMap) m.emissiveMap = null;
       m.needsUpdate = true;
     });
   });
