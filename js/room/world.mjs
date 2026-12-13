@@ -35,7 +35,7 @@ import { createPerf } from './perf.mjs';
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214f';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214g';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -89,18 +89,6 @@ function fitFactor(){
   const a = innerWidth / innerHeight;
   return a < 0.9 ? Math.min(1.34, 0.9 / Math.max(a, 0.5)) : 1;
 }
-const CAM_HERO = { p:[0.62, 1.06, 1.22], t:[0.03, 0.78, 0.02], fov:29 };
-let heroOn = false;
-function setHero(on){
-  heroOn = on;
-  const c = on ? CAM_HERO : CAM_HOME;
-  cam.position.set(c.p[0], c.p[1], c.p[2]);
-  cam.fov = c.fov;
-  cam.updateProjectionMatrix();
-  cam.lookAt(c.t[0], c.t[1], c.t[2]);
-  document.body.classList.toggle('hero', on);
-}
-
 /* ---------------- 程序化贴图 ---------------- */
 function cvsTex(w, h, draw, rx, ry){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1753,14 +1741,6 @@ function buildFaceButtons(){
     poke();
   };
   bar.appendChild(sty);
-  const cineBtn = document.createElement('button');
-  cineBtn.textContent = '宣传机位';
-  cineBtn.title = '拉近到 3/4 特写、收镜头、加电影黑边 —— 用来出图，不是玩法视角';
-  cineBtn.onclick = () => {
-    setHero(!heroOn);
-    cineBtn.textContent = heroOn ? '退出宣传' : '宣传机位';
-  };
-  bar.appendChild(cineBtn);
   const who = document.createElement('button');
   who.textContent = '换人';
   who.title = '换一个 VRM，房间和互动不用改';
