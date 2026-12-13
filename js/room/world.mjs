@@ -923,8 +923,8 @@ function measure(v){
 const STYLES = {
   cine: { label:'电影感', color:0xfff4ea, shift:0.20,  toony:0.52, shade:0x6a5f78, gi:0.44,
           rim:0xffd9b0, rimPow:2.3, rimLift:0.02, rimMix:0.82, outW:0.0006, outC:0x3d3340,
-          keyC:0xffcf9e, keyI:19, expo:1.18,
-          rimI:3.4, rimC:0xffe4c8,
+          keyC:0xffcf9e, keyI:9, expo:1.18,
+          rimI:1.5, rimC:0xffe4c8,
           hemi:0.16, sunI:4.4, fillI:0.16, bncI:0.18, shRad:4.2,
           sat:0.88, con:1.07, bri:1.01,
           vig:'0.60', vigc:'rgba(74,58,52,0.62)',
@@ -1308,11 +1308,14 @@ function applyPose(name){
    'leftFoot','rightFoot'].forEach(b=>{ const n = nbone(b); if(n) n.rotation.set(0,0,0); });
 
   // 站姿的底子：手臂从 A 字放下来
+  // VRM 1.0 的正規化骨架和 VRM 0.x 左右軸方向相反：同一組 z 轉角在 0.x 是把手放下，
+  // 在 1.0 會把手往上抬。這個模型是 VRM 1.0，所以按版本翻轉正負號。
+  const armSign = vrm?.meta?.metaVersion === '1' ? -1 : 1;
   const armsDown = ()=>{
-    if(nbone('leftUpperArm'))  nbone('leftUpperArm').rotation.z  =  0.95;
-    if(nbone('rightUpperArm')) nbone('rightUpperArm').rotation.z = -0.95;
-    if(nbone('leftLowerArm'))  nbone('leftLowerArm').rotation.z  =  0.18;
-    if(nbone('rightLowerArm')) nbone('rightLowerArm').rotation.z = -0.18;
+    if(nbone('leftUpperArm'))  nbone('leftUpperArm').rotation.z  =  armSign * 0.95;
+    if(nbone('rightUpperArm')) nbone('rightUpperArm').rotation.z = -armSign * 0.95;
+    if(nbone('leftLowerArm'))  nbone('leftLowerArm').rotation.z  =  armSign * 0.18;
+    if(nbone('rightLowerArm')) nbone('rightLowerArm').rotation.z = -armSign * 0.18;
   };
   armsDown();
 
