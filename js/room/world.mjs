@@ -545,7 +545,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   const glow2 = new THREE.PointLight(0x8fb4d8, 0.30, 0.9, 2);
   glow2.position.set(0, 0.24, 0.10); mon.add(glow2);
   mon.position.set(-0.06, DESK.top, -0.10);
-  mon.rotation.y = 0.10;
+  mon.rotation.y = 0.10 + Math.PI;   // 轉 180 度：原本螢幕朝牆、背面對椅子，改成螢幕朝椅子
   g.add(mon);
 
   // 键盘 / 笔记 / 杯子 / 笔筒
@@ -1048,6 +1048,10 @@ function updateCharLights(){
   charKey.target.updateMatrixWorld();
   // 轮廓光放她背后，距离压到 0.9，只擦亮发梢
   charRim.position.set(p.x - f.x * 0.55, 1.02, p.z - f.z * 0.55);
+  // 這兩盞是只照她、跟著她走的燈，不會被家具擋住，也不管屋裡開不開燈，
+  // 她走到暗處或關燈後還是像被手電筒照著。改成關掉，讓她跟家具吃同一組房間的光。
+  charKey.intensity = 0;
+  charRim.intensity = 0;
 }
 
 /* 座面/躺高/桌面伸手距离都从这里推，换人就自动跟着变 */
