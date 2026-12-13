@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261214d';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261214e';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -809,6 +809,19 @@ const eyes = createEyes({
 });
 window.__EYES = eyes;
 window.__LOOK = (why = '') => eyes.look({ why });
+
+/* 2026/12/14 窗外日光 5 段：1 = 原本的亮度，5 = 接近全黑。三盞燈另外開關，不受影響。
+ * 外面用 send-act.mjs set_daylight '{"level":3}' 遠端設定。 */
+R.register({
+  name: 'set_daylight',
+  description: '調窗外日光的亮度，1 最亮（原本的樣子）到 5 接近全黑。房間裡的燈不受影響。',
+  intent: '調窗外的光',
+  schema: { level: { type: 'int', min: 1, max: 5 } },
+  run: (w, { level }) => {
+    if (!window.__setDaylight || !window.__setDaylight(level)) return { ok: false, reason: 'unsupported' };
+    return { ok: true, effect: '窗外的光調到第 ' + level + ' 段' };
+  },
+});
 
 /* 她自己能要求看一眼。不做成定时看——"一直看着"和"看一眼"是两种关系，
  * 前者是监控。代价：这一下要花一次多模态调用，所以它是个动作，不是背景进程。 */

@@ -35,7 +35,7 @@ import { createPerf } from './perf.mjs';
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs';
+import { procedural } from './anim/procedural.mjs?v=20261214e';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -249,6 +249,44 @@ const bounce = new THREE.PointLight(0xffd9a6, 0.55, 5.5);  // 地面反弹
 bounce.position.set(0.2, 0.35, 0.6);
 scene.add(bounce);
 
+/* 2026/12/14 窗外日光 5 段（加融要的）：1 = 原本的亮度（不會更亮），5 = 接近全黑但不是全黑，
+ * 中間 3 段照「眼睛感覺到的亮度」平均分：感覺亮度 p 從 1 線性降到 0.204，
+ * 實際乘上的強度 = p^2.2（螢幕和眼睛都不是線性的，直接平均分會前面幾段幾乎沒變）。
+ * 會一起變暗的：窗外太陽(sun)、天光半球光(hemi)、冷色補光(fill)、地面反彈光(bounce)、
+ * 窗玻璃和窗外那塊天、房間背景色和霧。三盞燈不受影響。
+ * 設定方法：網址 ?sun=1..5；動作 set_daylight {level}；window.__setDaylight(n)。換段時慢慢淡過去。 */
+const DAY_P5 = Math.pow(0.03, 1/2.2);
+const DAY_K = [1,2,3,4,5].map(l => Math.pow(1 - (l - 1) / 4 * (1 - DAY_P5), 2.2));
+const DAY = {
+  level: 1, k: 1,
+  base: { hemi: hemi.intensity, sun: sun.intensity, fill: fill.intensity, bounce: bounce.intensity },
+  glass: null, sky: null, glassC: null, skyC: null,
+  bg: scene.background.clone(), fog: scene.fog.color.clone(),
+};
+{
+  const q = parseInt(new URLSearchParams(location.search).get('sun') || '', 10);
+  if(q >= 1 && q <= 5){ DAY.level = q; DAY.k = DAY_K[q - 1]; }
+}
+function setDaylight(level){
+  const l = Math.round(Number(level));
+  if(!(l >= 1 && l <= 5)) return false;
+  DAY.level = l; return true;
+}
+function tickDaylight(dt){
+  const want = DAY_K[DAY.level - 1];
+  DAY.k += (want - DAY.k) * Math.min(1, dt * 2.2);   // 大約 1.5 秒淡過去
+  if(Math.abs(want - DAY.k) < 1e-4) DAY.k = want;
+  const k = DAY.k;
+  hemi.intensity = DAY.base.hemi * k;
+  sun.intensity = DAY.base.sun * k;
+  fill.intensity = DAY.base.fill * k;
+  bounce.intensity = DAY.base.bounce * k;
+  if(DAY.glass){ DAY.glassC ||= DAY.glass.material.color.clone(); DAY.glass.material.color.copy(DAY.glassC).multiplyScalar(k); }
+  if(DAY.sky){ DAY.skyC ||= DAY.sky.material.color.clone(); DAY.sky.material.color.copy(DAY.skyC).multiplyScalar(k); }
+  scene.background.copy(DAY.bg).multiplyScalar(k);
+  scene.fog.color.copy(DAY.fog).multiplyScalar(k);
+}
+
 /* 可互动物件的引用集中放这里（后面互动内核要用） */
 const REF = {
   lampOn: true, lampGroup: null, lampLight: null, lampBulb: null,
@@ -366,6 +404,7 @@ wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, dz - 0.05, M.wall);
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.3), new THREE.MeshBasicMaterial({ color:0xfffaf0 }));
   sky.rotation.y = Math.PI/2; sky.position.set(lx - 0.16, winY + 0.05, winZ);
   scene.add(sky);
+  DAY.glass = glass; DAY.sky = sky;
 
   rbox(0.05, winH + 0.08, winW + 0.08, 0.012, M.trim, lx + 0.012, winY, winZ);   // 窗套
   rbox(0.03, 0.026, winW, 0.006, M.trim, lx + 0.008, winY, winZ);               // 横棂
@@ -826,6 +865,7 @@ function mountAnim(){
     if(ANIM) ANIM.unmount();
     ANIM = ANIM_SET.create(q.get('anim'), {
       bone: nbone, state, three: THREE,
+      armSign: vrm?.meta?.metaVersion === '1' ? -1 : 1,   // 手臂/手指左右轉向的正負號（VRM 1.0 和 0.x 相反）
       root: vrm.scene,
       loader,
       clipUrl: q.get('clips'),
@@ -977,6 +1017,8 @@ function styleChar(v){
     }
     if(typeof fill !== 'undefined') fill.intensity = S.fillI ?? 0.62;
     if(typeof bounce !== 'undefined') bounce.intensity = S.bncI ?? 0.55;
+    // 2026/12/14：風格換了基準亮度，日光分段要以新的為準（不然下一幀又被蓋回去）
+    DAY.base = { hemi: hemi.intensity, sun: sun.intensity, fill: fill.intensity, bounce: bounce.intensity };
   }
   // 调色：canvas 的 CSS filter + #grade 的暗角/冷暖，全部由预设写进来
   if(renderer.domElement){
@@ -1301,6 +1343,35 @@ function runIK(){
 
 function nbone(b){ return vrm?.humanoid?.getNormalizedBoneNode(b) || null; }
 
+/* 2026/12/14 手指：模型有完整的手指骨（每隻手 15 根）。原本完全沒人動它們，
+ * 所以手指是 T 字姿勢那樣攤平打直的。這裡給一個自然半彎的底子：
+ *  · 四指沿著往掌心的方向彎（跟手臂放下同一個轉向，所以用 armSign 處理左右）；
+ *    小指彎得最多、食指最少，像人手放鬆時那樣一根比一根彎。
+ *  · 拇指往掌心下方收、往食指那邊靠一點。
+ * curl：0 = 攤平，1 = 大約握拳的一半。 */
+const FINGER_BONES = [];
+['left','right'].forEach(s=>{
+  ['Index','Middle','Ring','Little'].forEach(F=>['Proximal','Intermediate','Distal'].forEach(J=>FINGER_BONES.push(s+F+J)));
+  ['Metacarpal','Proximal','Distal'].forEach(J=>FINGER_BONES.push(s+'Thumb'+J));
+});
+function relaxHands(armSign, curl){
+  ['left','right'].forEach(side=>{
+    const sg = side === 'left' ? armSign : -armSign;   // 往掌心彎的 z 方向
+    const yIn = side === 'left' ? 1 : -1;              // 拇指往食指靠的 y 方向
+    ['Index','Middle','Ring','Little'].forEach((F, i)=>{
+      const k = curl * (0.85 + i * 0.15);
+      const n1 = nbone(side+F+'Proximal'), n2 = nbone(side+F+'Intermediate'), n3 = nbone(side+F+'Distal');
+      if(n1) n1.rotation.set(0, 0, sg * k * 0.55);
+      if(n2) n2.rotation.set(0, 0, sg * k * 0.75);
+      if(n3) n3.rotation.set(0, 0, sg * k * 0.45);
+    });
+    const t1 = nbone(side+'ThumbMetacarpal'), t2 = nbone(side+'ThumbProximal'), t3 = nbone(side+'ThumbDistal');
+    if(t1) t1.rotation.set(-armSign * 0.30 * (curl + 0.3), yIn * 0.25, 0);
+    if(t2) t2.rotation.set(-armSign * 0.20 * (curl + 0.3), 0, sg * 0.10);
+    if(t3) t3.rotation.set(0, 0, sg * 0.25 * curl);
+  });
+}
+
 function applyPose(name){
   const h = vrm?.humanoid;
   if(!h) return;
@@ -1310,27 +1381,37 @@ function applyPose(name){
   if(name === 'stand' && (prev === 'sit' || prev === 'desk')) state.pos.set(CHAIR.x + 0.30, 0, CHAIR.z);
   state.poseName = name;
   // 先复位所有会动的骨头
-  ['spine','chest','upperChest','neck','head',
+  // 2026/12/14：加上骨盆、腳趾和全部手指，待機動作會動到它們，換姿勢時一起歸零
+  ['hips','spine','chest','upperChest','neck','head',
    'leftShoulder','rightShoulder','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm',
    'leftHand','rightHand','leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg',
-   'leftFoot','rightFoot'].forEach(b=>{ const n = nbone(b); if(n) n.rotation.set(0,0,0); });
+   'leftFoot','rightFoot','leftToes','rightToes', ...FINGER_BONES]
+    .forEach(b=>{ const n = nbone(b); if(n) n.rotation.set(0,0,0); });
 
   // 站姿的底子：手臂从 A 字放下来
   // VRM 1.0 的正規化骨架和 VRM 0.x 左右軸方向相反：同一組 z 轉角在 0.x 是把手放下，
   // 在 1.0 會把手往上抬。這個模型是 VRM 1.0，所以按版本翻轉正負號。
   const armSign = vrm?.meta?.metaVersion === '1' ? -1 : 1;
-  const armsDown = ()=>{
-    if(nbone('leftUpperArm'))  nbone('leftUpperArm').rotation.z  =  armSign * 0.95;
-    if(nbone('rightUpperArm')) nbone('rightUpperArm').rotation.z = -armSign * 0.95;
-    if(nbone('leftLowerArm'))  nbone('leftLowerArm').rotation.z  =  armSign * 0.18;
-    if(nbone('rightLowerArm')) nbone('rightLowerArm').rotation.z = -armSign * 0.18;
+  /* 2026/12/14 放鬆版：手臂再垂一點、往前一點點；手肘不再打直（往前彎約 18°）；
+   * 手腕微微往掌心彎；手指自然半彎、拇指往掌心收。原本是上臂 0.95、小臂只往側面 0.18。 */
+  const set = (b, x, y, z) => { const n = nbone(b); if(n) n.rotation.set(x, y, z); };
+  const armsDown = (drop = 1.05, elbow = 0.32)=>{
+    set('leftUpperArm',  0, -0.10,  armSign * drop);
+    set('rightUpperArm', 0,  0.10, -armSign * drop);
+    set('leftLowerArm',  0, -elbow,  armSign * 0.10);
+    set('rightLowerArm', 0,  elbow, -armSign * 0.10);
+    set('leftHand',  0, -0.06,  armSign * 0.12);
+    set('rightHand', 0,  0.06, -armSign * 0.12);
   };
   armsDown();
+  relaxHands(armSign, 0.55);
+  // 站著膝蓋不鎖死：大腿、膝蓋、腳踝各一點點，腳掌還是平的
+  ['left','right'].forEach(s=>{ set(s+'UpperLeg', -0.03, 0, 0); set(s+'LowerLeg', 0.06, 0, 0); set(s+'Foot', -0.03, 0, 0); });
 
   state.lift = 0; state.tiltX = 0;
   state.walking = false;
   state.ik = null;
-  if(name === 'sit') state.ik = 'lap';
+  if(name === 'sit'){ state.ik = 'lap'; state.ikDirty = true; relaxHands(armSign, 0.6); }   // 2026/12/14：原本設了 lap 卻沒觸發 IK，手一直垂著
 
   if(name === 'sit' || name === 'desk'){
     state.pos.set(CHAIR.x, 0, CHAIR.z);
@@ -1350,6 +1431,7 @@ function applyPose(name){
       // 手放到桌面上这件事拧角度拧不出来（A-pose 是大臂朝外，
       // 绕 X 转只是自转），所以走两骨 IK，见 runIK()
       state.ik = 'desk';
+      relaxHands(armSign, 0.35);   // 手放桌上，手指比較攤開
       if(nbone('spine')) nbone('spine').rotation.x = 0.08;
       state.ikDirty = true;
     }
@@ -1371,6 +1453,12 @@ function applyPose(name){
     state.lift = BED.surf + 0.115 * (body().hipsY / B.hipsY);
     if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.z  =  0.10;
     if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.z = -0.10;
+    // 2026/12/14 躺著放鬆：手臂貼著身體側邊、手肘微彎；一邊膝蓋微彎；腳尖自然往外倒；頭微微側
+    armsDown(1.25, 0.18);
+    relaxHands(armSign, 0.7);
+    set('leftUpperLeg', -0.06, 0, 0.10); set('leftLowerLeg', 0.12, 0, 0);
+    set('leftFoot', 0.35, 0.10, 0); set('rightFoot', 0.30, -0.10, 0);
+    set('neck', 0, 0.12, 0);
   }
 
   /* 动作层记着"这一帧给每根骨头加了多少"。姿势刚被整体重写，账本必须清空：
@@ -1868,6 +1956,7 @@ function moveByKeys(dt){
 /* ---------- 灯光/窗帘的过渡（不做 tween 库，一条插值就够） ---------- */
 const C_ON = new THREE.Color(0xffd9a2), C_OFF = new THREE.Color(0x3a322c);
 function animateInts(dt){
+  tickDaylight(dt);
   const k = Math.min(1, dt * 6.5);
   if(REF.lampLight){
     REF.lampLight.intensity += ((REF.lampOn ? 1.15 : 0) - REF.lampLight.intensity) * k;
@@ -1958,7 +2047,9 @@ function tick(){
            * 否则跟鼠标。覆盖而不是叠加：她自己看的方向和鼠标恰好在那儿是两件事。 */
           const lk = state.look;
           const useLook = lk && performance.now() < lk.until;
-          const src = useLook ? new THREE.Vector2(lk.x, lk.y) : ptr;
+          /* 2026/12/14：平板上沒有滑鼠，ptr 一直停在初始值 (-2,-2)，她就一直歪頭看左下角外面，
+           * 看起來很僵。還沒碰過螢幕時改成看向鏡頭附近。 */
+          const src = useLook ? new THREE.Vector2(lk.x, lk.y) : (ptr.x > -1.5 ? ptr : new THREE.Vector2(0, 0.15));
           const p = new THREE.Vector3(src.x, src.y, 0.5).unproject(cam);
           const dir = p.sub(cam.position).normalize();
           const yaw = Math.atan2(dir.x, dir.z) - state.facing;
@@ -2063,6 +2154,8 @@ if(q.has('vrm')){
 }
 
 window.__state = state;
+window.__setDaylight = setDaylight;          // 2026/12/14 窗外日光 1..5
+window.__daylight = () => ({ level: DAY.level, k: +DAY.k.toFixed(3) });
 window.__apply = applyPose;
 window.__THREE = THREE;
 window.__holder = holder;

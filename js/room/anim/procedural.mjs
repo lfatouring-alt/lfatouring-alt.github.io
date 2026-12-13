@@ -35,7 +35,9 @@ export function procedural() {
     mount(host = {}) {
       if (typeof host.bone !== 'function')
         throw new Error('程序化动作要 host.bone(name)——没有骨头就没法动');
-      return { bone: host.bone, applied: new Map(), phase: 0, w: 0, t: 0, speed: 0 };
+      return { bone: host.bone, armSign: (typeof host.armSign === 'number' ? host.armSign : 1),
+        applied: new Map(), phase: 0, w: 0, t: 0, speed: 0,
+        breath: 0, fidget: { next: 4 + Math.random() * 6, t: -1, side: 'left', amt: 0 } };
     },
 
     /* applyPose 重摆了姿势之后调：账本清空，但**不动骨头**——
@@ -99,16 +101,109 @@ export function procedural() {
         put('chest', 0.015 * w, -s * 0.025 * w, 0);
       }
 
-      /* 呼吸：一直都在，走路时弱一点（走路时人不会明显地"胸口起伏"）。 */
-      const br = Math.sin(inst.t * 1.6) * 0.012 * (1 - w * 0.75);
-      put('chest', br * 0.9, 0, 0);
-      put('spine', -br * 0.5, 0, 0);
+      /* ===== 待機的生命感（2026/12/14 莉歐拉加的：全身關節都要會動，不要僵） =====
+       * 原則：
+       *  · 每根骨頭用好幾個週期互不整除的正弦疊起來（n()），看起來不會「一圈一圈重播」。
+       *  · 幅度都很小（大多 < 3°）。看得出在動但說不出哪裡在動，才像活人。
+       *  · 坐著/在桌前時手臂是 IK 擺的（手要在大腿上/桌面上），所以上臂、小臂不加偏移，
+       *    只動手腕和手指，免得手離開桌面。
+       *  · 站著時骨盆左右擺，大腿反向補回去，腳才會一直踩在原地。 */
+      const t = inst.t, S = inst.armSign;
+      const n = (f, seed) => (Math.sin(t * f + seed) * 0.55
+        + Math.sin(t * f * 1.73 + seed * 2.1) * 0.30
+        + Math.sin(t * f * 2.91 + seed * 3.7) * 0.15);
+      const idleW = 1 - w;
+      const standing = mayWalk;
+      const seated = pose === 'sit' || pose === 'desk';
+      const lying = pose === 'lie';
 
-      /* 待机时重心慢慢左右挪。周期 9 秒，幅度小到几乎看不出——
-       * 看出来了就成了"站着发抖"。 */
-      if (w < 0.3) {
-        const sway = Math.sin(inst.t * 0.7) * 0.006 * (1 - w);
-        put('spine', 0, 0, sway);
+      /* 呼吸：速度自己會慢慢飄（每分鐘約 13～16 次），不是固定節拍器。走路時弱一點。 */
+      inst.breath += dt * (1.45 + 0.15 * n(0.11, 1.3));
+      const brRaw = Math.sin(inst.breath);
+      const br = brRaw * (1 - w * 0.75);
+      const inhale = Math.max(0, brRaw) * (1 - w * 0.75);
+      put('chest',      br * 0.010, 0, 0);
+      put('upperChest', br * 0.008, 0, 0);
+      put('spine',     -br * 0.005, 0, 0);
+      // 吸氣時肩膀微微抬起（左右號誌跟手臂一樣，VRM 1.0 / 0.x 方向相反）
+      put('leftShoulder',  0, 0, -S * inhale * 0.018);
+      put('rightShoulder', 0, 0,  S * inhale * 0.018);
+
+      /* 頭頸：慢慢地看一看四周。頭本身被「看滑鼠/看某處」那段拿走了，所以這裡動脖子。 */
+      const lookAmp = lying ? 1.3 : 1;
+      put('neck', n(0.13, 0.4) * 0.035 * lookAmp, n(0.09, 2.2) * 0.09 * lookAmp, n(0.07, 5.1) * 0.03 * idleW);
+
+      /* 站著：重心慢慢換腳（約 20～40 秒一輪），骨盆跟著傾、膝蓋一邊微彎。 */
+      if (standing) {
+        const ws = n(0.045, 0.7) * idleW;               // -1..1：正 = 重心往左腳
+        put('hips', 0, n(0.06, 3.3) * 0.02 * idleW, ws * 0.028);
+        put('leftUpperLeg',  0, 0, -ws * 0.028);
+        put('rightUpperLeg', 0, 0, -ws * 0.028);
+        put('spine', 0, -n(0.06, 3.3) * 0.012 * idleW, -ws * 0.016);
+        put('chest', 0, 0, -ws * 0.010);
+        // 沒承重那隻腳的膝蓋放鬆彎一點，大腿和腳踝各補一半，腳掌維持平貼地板
+        const kL = Math.max(0, -ws) * 0.10, kR = Math.max(0, ws) * 0.10;
+        put('leftUpperLeg',  -kL * 0.5); put('leftLowerLeg',  kL); put('leftFoot',  -kL * 0.5);
+        put('rightUpperLeg', -kR * 0.5); put('rightLowerLeg', kR); put('rightFoot', -kR * 0.5);
+        // 腳踝偶爾往外轉一點點、腳趾頭動一下
+        put('leftFoot',  0,  n(0.05, 4.4) * 0.03 * idleW, 0);
+        put('rightFoot', 0, -n(0.05, 6.1) * 0.03 * idleW, 0);
+        put('leftToes',  n(0.08, 1.9) * 0.05 * idleW);
+        put('rightToes', n(0.08, 7.3) * 0.05 * idleW);
+      }
+
+      /* 坐著：小腿輕輕晃、腳踝點一點、膝蓋稍微開合。坐墊上的骨盆不動。 */
+      if (seated) {
+        put('leftLowerLeg',  n(0.10, 2.0) * 0.035);
+        put('rightLowerLeg', n(0.10, 5.5) * 0.035);
+        put('leftFoot',  n(0.17, 1.1) * 0.07, n(0.06, 3.0) * 0.04, 0);
+        put('rightFoot', n(0.17, 4.2) * 0.07, -n(0.06, 8.0) * 0.04, 0);
+        put('leftUpperLeg',  0, 0,  n(0.05, 2.7) * 0.02);
+        put('rightUpperLeg', 0, 0, -n(0.05, 2.7) * 0.02);
+        put('leftToes',  n(0.09, 0.3) * 0.06);
+        put('rightToes', n(0.09, 9.1) * 0.06);
+      }
+
+      /* 躺著：腳掌偶爾晃一下。 */
+      if (lying) {
+        put('leftFoot',  n(0.07, 1.5) * 0.06);
+        put('rightFoot', n(0.07, 6.6) * 0.06);
+      }
+
+      /* 手臂：站著、躺著才動上臂和小臂（坐著是 IK 擺的，不碰）。 */
+      if (!seated) {
+        const a = idleW * (lying ? 0.6 : 1);
+        put('leftUpperArm',  n(0.08, 1.2) * 0.025 * a, 0, -S * inhale * 0.012 * a);
+        put('rightUpperArm', n(0.08, 3.9) * 0.025 * a, 0,  S * inhale * 0.012 * a);
+        put('leftLowerArm',  0, -Math.abs(n(0.07, 2.5)) * 0.06 * a, 0);
+        put('rightLowerArm', 0,  Math.abs(n(0.07, 7.7)) * 0.06 * a, 0);
+      }
+      /* 手腕：一直都可以動（在桌上也只是很小地轉）。 */
+      const wr = seated ? 0.5 : idleW;
+      put('leftHand',  n(0.11, 0.9) * 0.05 * wr, n(0.09, 2.9) * 0.04 * wr, S * n(0.13, 4.7) * 0.05 * wr);
+      put('rightHand', n(0.11, 5.3) * 0.05 * wr, n(0.09, 6.2) * 0.04 * wr, -S * n(0.13, 8.4) * 0.05 * wr);
+
+      /* 手指：每根各自小小地彎、放；隔 6～14 秒其中一隻手會動一下手指（像無意識地捏一捏）。 */
+      const fg = inst.fidget;
+      fg.next -= dt;
+      if (fg.next <= 0 && fg.t < 0) { fg.t = 0; fg.side = Math.random() < 0.5 ? 'left' : 'right'; fg.amt = 0.15 + Math.random() * 0.2; }
+      let fEnv = 0;
+      if (fg.t >= 0) {
+        fg.t += dt;
+        fEnv = Math.sin(Math.min(1, fg.t / 1.4) * Math.PI);
+        if (fg.t >= 1.4) { fg.t = -1; fg.next = 6 + Math.random() * 8; }
+      }
+      const FINGERS = ['Index', 'Middle', 'Ring', 'Little'];
+      for (const side of ['left', 'right']) {
+        const sg = side === 'left' ? S : -S;           // 往掌心彎的方向
+        const ev = fg.side === side ? fEnv * fg.amt : 0;
+        FINGERS.forEach((F, i) => {
+          const c = n(0.15 + i * 0.03, i * 1.7 + (side === 'left' ? 0 : 9)) * 0.05 + ev * (0.7 + i * 0.15);
+          put(side + F + 'Proximal',     0, 0, sg * c);
+          put(side + F + 'Intermediate', 0, 0, sg * c * 0.8);
+          put(side + F + 'Distal',       0, 0, sg * c * 0.5);
+        });
+        put(side + 'ThumbProximal', -S * (n(0.12, side === 'left' ? 3.1 : 8.8) * 0.04 + ev * 0.3), 0, 0);
       }
 
       for (const [name, v] of d) {
