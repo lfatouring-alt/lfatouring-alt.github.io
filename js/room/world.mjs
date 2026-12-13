@@ -35,7 +35,7 @@ import { createPerf } from './perf.mjs';
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214e';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214f';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1405,6 +1405,18 @@ function applyPose(name){
   };
   armsDown();
   relaxHands(armSign, 0.55);
+  /* 2026/12/14 站姿放鬆（加融：手肘跟肩膀還是太硬／站姿肩膀放鬆／雙手自然下垂擺動）：
+   * 只改站著；坐下、書桌前、躺著仍用上面的 armsDown() 原值。
+   * 肩膀往下沉一點（左肩 z 負 = 往下，實測）；上臂從 1.05 放到 1.27（含肩膀下沉後離垂直約 15°）
+   * （原本約 30°），手腕離大腿外側還有空隙；手肘往前彎 0.28，不鎖直。 */
+  if(name === 'stand'){
+    set('leftShoulder',  0, 0, -0.045);
+    set('rightShoulder', 0, 0,  0.045);
+    set('leftUpperArm',  0, -0.14,  armSign * 1.27);
+    set('rightUpperArm', 0,  0.14, -armSign * 1.27);
+    set('leftLowerArm',  0, -0.28,  armSign * 0.04);
+    set('rightLowerArm', 0,  0.28, -armSign * 0.04);
+  }
   // 站著膝蓋不鎖死：大腿、膝蓋、腳踝各一點點，腳掌還是平的
   ['left','right'].forEach(s=>{ set(s+'UpperLeg', -0.03, 0, 0); set(s+'LowerLeg', 0.06, 0, 0); set(s+'Foot', -0.03, 0, 0); });
 

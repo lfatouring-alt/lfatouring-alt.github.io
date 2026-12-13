@@ -127,8 +127,9 @@ export function procedural() {
       put('upperChest', br * 0.008, 0, 0);
       put('spine',     -br * 0.005, 0, 0);
       // 吸氣時肩膀微微抬起（左右號誌跟手臂一樣，VRM 1.0 / 0.x 方向相反）
-      put('leftShoulder',  0, 0, -S * inhale * 0.018);
-      put('rightShoulder', 0, 0,  S * inhale * 0.018);
+      const shB = standing ? 0.005 : 0.018;          // 站著時吸氣肩膀只抬一點點，看起來才是放鬆的
+      put('leftShoulder',  0, 0, -S * inhale * shB);
+      put('rightShoulder', 0, 0,  S * inhale * shB);
 
       /* 頭頸：慢慢地看一看四周。頭本身被「看滑鼠/看某處」那段拿走了，所以這裡動脖子。 */
       const lookAmp = lying ? 1.3 : 1;
@@ -172,7 +173,20 @@ export function procedural() {
       }
 
       /* 手臂：除了書桌前（IK），上臂和小臂都小小地動。 */
-      if (!armsIK) {
+      if (!armsIK && standing) {
+        /* 站著：雙手自然下垂，像鐘擺一樣前後輕晃（約 3～4°），左右週期、幅度、相位都不同，
+         * 再疊一點呼吸和換重心的帶動。走路時用 idleW 淡出，交給上面的走路擺臂。
+         * 手肘在原本的彎度上再多彎 1～5°，慢慢變，不會打直。 */
+        const wsA = n(0.045, 0.7) * idleW;
+        const swL = (Math.sin(t * 0.90 + 0.3) * 0.050 + Math.sin(t * 0.37 + 1.7) * 0.016 + br * 0.010 + wsA * 0.020) * idleW;
+        const swR = (Math.sin(t * 0.78 + 2.4) * 0.042 + Math.sin(t * 0.31 + 0.6) * 0.016 + br * 0.008 - wsA * 0.015) * idleW;
+        put('leftUpperArm',  swL);
+        put('rightUpperArm', swR);
+        const eL = 0.02 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.47 + 0.8));
+        const eR = 0.02 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.41 + 2.9));
+        put('leftLowerArm',  swL * 0.35, -eL * idleW, 0);
+        put('rightLowerArm', swR * 0.35,  eR * idleW, 0);
+      } else if (!armsIK) {
         const a = idleW * (lying ? 0.6 : seated ? 0.7 : 1);
         put('leftUpperArm',  n(0.08, 1.2) * 0.025 * a, 0, -S * inhale * 0.012 * a);
         put('rightUpperArm', n(0.08, 3.9) * 0.025 * a, 0,  S * inhale * 0.012 * a);
