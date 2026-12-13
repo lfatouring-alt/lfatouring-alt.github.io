@@ -105,7 +105,7 @@ export function procedural() {
        * 原則：
        *  · 每根骨頭用好幾個週期互不整除的正弦疊起來（n()），看起來不會「一圈一圈重播」。
        *  · 幅度都很小（大多 < 3°）。看得出在動但說不出哪裡在動，才像活人。
-       *  · 坐著/在桌前時手臂是 IK 擺的（手要在大腿上/桌面上），所以上臂、小臂不加偏移，
+       *  · 在桌前時手臂是 IK 擺的（手要在桌面上），所以上臂、小臂不加偏移，
        *    只動手腕和手指，免得手離開桌面。
        *  · 站著時骨盆左右擺，大腿反向補回去，腳才會一直踩在原地。 */
       const t = inst.t, S = inst.armSign;
@@ -115,6 +115,7 @@ export function procedural() {
       const idleW = 1 - w;
       const standing = mayWalk;
       const seated = pose === 'sit' || pose === 'desk';
+      const armsIK = pose === 'desk';                 // 只有書桌前的手是 IK 放在桌上的，那時上臂小臂不加偏移
       const lying = pose === 'lie';
 
       /* 呼吸：速度自己會慢慢飄（每分鐘約 13～16 次），不是固定節拍器。走路時弱一點。 */
@@ -170,16 +171,16 @@ export function procedural() {
         put('rightFoot', n(0.07, 6.6) * 0.06);
       }
 
-      /* 手臂：站著、躺著才動上臂和小臂（坐著是 IK 擺的，不碰）。 */
-      if (!seated) {
-        const a = idleW * (lying ? 0.6 : 1);
+      /* 手臂：除了書桌前（IK），上臂和小臂都小小地動。 */
+      if (!armsIK) {
+        const a = idleW * (lying ? 0.6 : seated ? 0.7 : 1);
         put('leftUpperArm',  n(0.08, 1.2) * 0.025 * a, 0, -S * inhale * 0.012 * a);
         put('rightUpperArm', n(0.08, 3.9) * 0.025 * a, 0,  S * inhale * 0.012 * a);
         put('leftLowerArm',  0, -Math.abs(n(0.07, 2.5)) * 0.06 * a, 0);
         put('rightLowerArm', 0,  Math.abs(n(0.07, 7.7)) * 0.06 * a, 0);
       }
       /* 手腕：一直都可以動（在桌上也只是很小地轉）。 */
-      const wr = seated ? 0.5 : idleW;
+      const wr = armsIK ? 0.5 : idleW;
       put('leftHand',  n(0.11, 0.9) * 0.05 * wr, n(0.09, 2.9) * 0.04 * wr, S * n(0.13, 4.7) * 0.05 * wr);
       put('rightHand', n(0.11, 5.3) * 0.05 * wr, n(0.09, 6.2) * 0.04 * wr, -S * n(0.13, 8.4) * 0.05 * wr);
 

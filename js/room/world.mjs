@@ -1411,7 +1411,7 @@ function applyPose(name){
   state.lift = 0; state.tiltX = 0;
   state.walking = false;
   state.ik = null;
-  if(name === 'sit'){ state.ik = 'lap'; state.ikDirty = true; relaxHands(armSign, 0.6); }   // 2026/12/14：原本設了 lap 卻沒觸發 IK，手一直垂著
+  if(name === 'sit'){ state.ik = 'lap'; relaxHands(armSign, 0.6); }   // 2026/12/14：只加手指放鬆；手臂位置維持原本（不觸發 lap IK，加融說姿勢不要自己改）
 
   if(name === 'sit' || name === 'desk'){
     state.pos.set(CHAIR.x, 0, CHAIR.z);
