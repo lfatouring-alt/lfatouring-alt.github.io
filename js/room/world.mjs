@@ -27,18 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215h';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215i';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215h';
-import { createWallClock } from './wallclock.mjs?v=20261215h';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215i';
+import { createWallClock } from './wallclock.mjs?v=20261215i';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215h';
+import { createPerf } from './perf.mjs?v=20261215i';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215h';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215i';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -628,7 +628,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215h');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215i');
   });
   async function msManifest(){
     try {
@@ -643,7 +643,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215h'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215i'; }
   msManifest();
   function msDraw(){
     const c = MS.ctx, a = MS.imgs[MS.idx];
@@ -707,6 +707,16 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.078, 0.012, 0.006, 0.002, M.iron, 0, 0.012, -0.021, stand);              // 前擋邊，高 1.2 公分，和背板之間留約 1.5 公分放手機
   stand.position.set(PHONE_STAND.x, PHONE_STAND.y, PHONE_STAND.z);
   g.add(stand);
+
+  /* 2026/12/15 i：地上那疊書搬上桌（加融：「地上的書有看到嗎 看看能不能放到桌上」）。三本的尺寸、顏色、疊法不變，
+   * 平放在桌子前面那端（延長出來的那頭）靠牆那一側，避開手機架、筆、螢幕、鍵盤、筆記本、杯子、檯燈。
+   * 桌子局部座標：局部 -x 是前面那端，局部 +z 靠牆。 */
+  { let by = DESK.top;
+    [[0.24, 0.032, 0xb9675a], [0.225, 0.028, 0xd8b98a], [0.20, 0.026, 0x7d92a8]].forEach(([w2, h2, c]) => {
+      rbox(w2, h2, w2 * 0.72, 0.003,
+        new THREE.MeshStandardMaterial({ color: c, roughness:.88 }), -0.535, by + h2/2 + 0.001, 0.105, g).rotation.y = 0.4 - Math.PI/2;
+      by += h2 + 0.004;
+    }); }
 
   g.position.set(DESK.x, 0, DESK.z);
   g.rotation.y = DESK.rot;
@@ -884,11 +894,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   softShadow(0.52, 0.52, -0.98, 0.72, .52);
 
   let sy = 0.017;
-  [[0.24, 0.032, 0xb9675a], [0.225, 0.028, 0xd8b98a], [0.20, 0.026, 0x7d92a8]].forEach(([w2, h2, c]) => {
-    rbox(w2, h2, w2 * 0.72, 0.003,
-      new THREE.MeshStandardMaterial({ color: c, roughness:.88 }), 1.32, sy, 0.30).rotation.y = 0.4;
-    sy += h2 + 0.004;
-  });
+  /* 2026/12/15 i：地上那疊書（原本在 1.32, 0.30）搬到桌面上，見上面桌子那段 */
 
   [[-0.10, 0.02], [0.10, 0.05]].forEach(([ox, oz]) => {
     rbox(0.13, 0.032, 0.22, 0.014, M.plush, BED.x + ox, 0.017, BED.z + BED.l/2 + 0.17 + oz);
