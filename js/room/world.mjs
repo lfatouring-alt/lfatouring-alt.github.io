@@ -27,17 +27,17 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214k';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214l';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261214k';
+import { createPhone, PHONE } from './phone.mjs?v=20261214l';
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261214k';
+import { createPerf } from './perf.mjs?v=20261214l';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214k';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214l';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -599,7 +599,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214k');
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214l');
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
@@ -791,11 +791,24 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.080, 34),
       new THREE.MeshStandardMaterial({ color: 0xfbf4e6, roughness: .9 }));
     face.position.z = -0.004; cl.add(face);
+    /* 2026/12/14 指針跟著台灣時間走（加融同意）：每根針放進鐘心的轉軸群組，針身往 +y 偏半根長度，繞鐘心轉 */
+    const hourP = new THREE.Group(), minP = new THREE.Group();
     const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.048, 0.004), M.iron);
-    h1.position.set(0.017, 0.022, 0.004); h1.rotation.z = -0.5; cl.add(h1);
+    h1.position.set(0, 0.024, 0.004); hourP.add(h1); cl.add(hourP);
     const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.062, 0.004), M.iron);
-    h2.position.set(-0.016, 0.026, 0.006); h2.rotation.z = 0.6; cl.add(h2);
+    h2.position.set(0, 0.031, 0.006); minP.add(h2); cl.add(minP);
+    const setHands = () => {
+      const mins = ((Date.now() + 8 * 3600e3) % 86400e3) / 60000;   // 台灣時間從 0 點起算的分鐘（含秒）
+      const h = Math.floor(mins / 60) % 12, m = mins % 60;
+      // 從鏡頭（+z）看要順時針；three.js 正的 rotation.z 是逆時針，所以取負
+      minP.rotation.z = -(m / 60) * Math.PI * 2;
+      hourP.rotation.z = -((h + m / 60) / 12) * Math.PI * 2;
+    };
+    setHands();
+    setInterval(setHands, 20000);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setHands(); });
     cl.position.set(0.26, 1.50, dz + 0.03);
+    cl.scale.setScalar(1.5);   // 2026/12/14 整個鐘放大 1.5 倍（約 28 公分），中心不動
     scene.add(cl);
   }
 
