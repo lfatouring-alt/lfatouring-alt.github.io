@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND } from './spec.mjs?v=20261214j';
+import { PHONE_STAND } from './spec.mjs?v=20261214k';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',

@@ -27,17 +27,17 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214j';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214k';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261214j';
+import { createPhone, PHONE } from './phone.mjs?v=20261214k';
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261214j';
+import { createPerf } from './perf.mjs?v=20261214k';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214j';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214k';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -253,9 +253,37 @@ const DAY = {
   glass: null, sky: null, glassC: null, skyC: null,
   bg: scene.background.clone(), fog: scene.fog.color.clone(),
 };
+/* 2026/12/14 窗外光自動跟著台灣時間（加融定的時間表）：
+ * 6:00 前 5、6:00 起 4、7:00 起 3、8:30 起 2、10:00～17:00 是 1、17:00 起 2、19:00 起 3、21:00 起 4、23:00 以後 5。
+ * 用 UTC+8 算，不管裝置時區。開頁直接就是當下該有的亮度；之後每 30 秒、以及分頁切回前景時看一次，
+ * 只有跨過時間點（時間表的段數變了）才改，中間手動 set_daylight 或快照設的亮度會留到下一個時間點。
+ * 網址有 ?sun=1..5 時不自動跟時間。 */
+function taipeiScheduleLevel(){
+  const m = Math.floor(((Date.now() + 8 * 3600e3) % 86400e3) / 60000);   // 台灣時間從 0 點起算的分鐘
+  if(m < 360) return 5;
+  if(m < 420) return 4;
+  if(m < 510) return 3;
+  if(m < 600) return 2;
+  if(m < 1020) return 1;
+  if(m < 1140) return 2;
+  if(m < 1260) return 3;
+  if(m < 1380) return 4;
+  return 5;
+}
+let lastSched = 0;
 {
   const q = parseInt(new URLSearchParams(location.search).get('sun') || '', 10);
   if(q >= 1 && q <= 5){ DAY.level = q; DAY.k = DAY_K[q - 1]; }
+  else {
+    lastSched = taipeiScheduleLevel();
+    DAY.level = lastSched; DAY.k = DAY_K[lastSched - 1];
+    const followClock = () => {
+      const s = taipeiScheduleLevel();
+      if(s !== lastSched){ lastSched = s; DAY.level = s; }
+    };
+    setInterval(followClock, 30000);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') followClock(); });
+  }
 }
 function setDaylight(level){
   const l = Math.round(Number(level));
@@ -571,7 +599,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214j');
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214k');
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
