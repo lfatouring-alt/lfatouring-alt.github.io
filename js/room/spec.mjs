@@ -26,7 +26,7 @@ export const B = {
 export const SEAT = B.kneeY;                                             // 0.260 脚正好踩地
 // 桌面高：实测坐姿肘高 0.404，桌面比肘低 4cm，前臂才是"搭"上去而不是端着。
 // （一开始用公式 座面+躯干-上臂=0.335 推的，实测偏了 7cm，以实测为准）
-export const DESK_TOP = 0.360;
+export const DESK_TOP = 0.360 + 0.3490272093 / 2;   // 2026/12/15 h：加融要桌子加高「小腿長的一半」。小腿 0.34903 是從載入的 VRM 量的（leftLowerLeg→leftFoot，rest pose），加高 0.17451，0.360 → 0.5345。桌上東西、手機架、桌腿都跟著 DESK.top；椅子和坐姿沒動。
 export const SIT_DROP = +(SEAT - B.hipsY).toFixed(3);                    // -0.181 坐下时整体下沉
 
 /* 房间按她的身高定：她 1.357，门 1.75，层高 2.05 —— 都比"真人尺度"小一号 */
