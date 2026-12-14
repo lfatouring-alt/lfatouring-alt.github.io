@@ -34,7 +34,8 @@ export const ROOM = { w: 3.8, d: 3.2, h: 2.05 };
 
 /* 家具（尺寸照着上面的数推） */
 export const BED   = { x:-1.15, z:-0.55, w:0.85, l:1.55, surf:0.30 };    // 长=身高×1.14，宽要盖住她 0.93 的头发（她真要翻身）
-export const DESK  = { x: 1.555, z:-0.55, w:1.00, d:0.45, top:DESK_TOP, rot: Math.PI/2 };  // 右墙；前沿 x=1.33（她手腕 x1.350，落进去 2cm）
+export const DESK  = { x: 1.555, z:-0.55, w:4/3, d:0.45, top:DESK_TOP, rot: Math.PI/2 };  // 右墙；前沿 x=1.33（她手腕 x1.350，落进去 2cm）
+// 2026/12/15 h：加融要桌子加長 1/3，長邊 w 1.00 → 4/3（≈1.333），中心不動、往前後兩端各延伸約 16.7 公分；深 d、高 top 不變。桌上東西、手機架都用桌子局部座標，位置不動；桌腿跟著 w/2 移到新兩端；導航的書桌阻擋框也用 DESK.w，自動跟著變長。
 export const CHAIR = { x: 1.0106, z:-0.55, w:0.40, d:0.30, seat:SEAT, back:0.52, rot: -Math.PI/2 }; // 背在 -x，她面朝 +x
 /* 手機架：放在桌子局部座標（桌子 group 內，桌面高度）。
    桌子 rot=π/2，局部 -x 是她的右手邊、局部 -z 是靠近她的前沿；換算世界座標：worldX=DESK.x+z，worldZ=DESK.z-x
