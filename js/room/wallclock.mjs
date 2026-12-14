@@ -22,11 +22,22 @@
  * 平板相容：只用標準材質＋onBeforeCompile 和一個很簡單的著色器，沒有用任何擴充功能；
  * 兩張畫布都是 2048、開頁畫一次（錶盤用最大非等向過濾＋mipmap）；著色器萬一編譯失敗，useFallback() 換回不用自訂著色器的材質。
  * 尺寸單位是公尺、沒放大前的數字；world.mjs 會把整個群組放大 1.5 倍（外徑約 27.6 公分）。
- * 時間：台灣時間（UTC+8，不管裝置時區），每 20 秒和分頁切回前景時更新。
+ * 秒針（2026/12/15，加融指定的樣子）：熱處理藍鋼（深藍＋高金屬度，斜看偏紫）、劍形針身（中央一條凸起的折線，
+ *   兩個斜面一亮一暗）、尾端是新月（藍鋼外框＋玫瑰金內裡）、藍鋼中心蓋，疊在其他針最上面。
+ *   機械跳秒 28,800 vph ＝ 每秒 8 步：角度 = floor(秒 × 8) / 8 × 6°，每幀從台灣時間算，不累加所以不會漂；
+ *   只有「步數變了」才寫一次 rotation，沒有配置新物件。時針、分針也跟著每秒更新一次（連續走）。
+ * 時間：台灣時間（UTC+8，不管裝置時區）；world.mjs 每幀呼叫 tick()，切回前景時也會立刻校正。
  */
 
 /* 台灣時間從 0 點起算的分鐘（含秒）；測試時可以用 setTestTime 指定 */
 let testMinutes = null;
+function taipeiSeconds(){   // 這一分鐘內的秒數（含小數），0 ≤ s < 60
+  if(testMinutes !== null) return (testMinutes * 60) % 60;
+  return ((Date.now() + 8 * 3600e3) % 60000) / 1000;
+}
+/* 28,800 vph ＝ 每秒 8 步；回傳秒針角度（度，從 12 點起順時針）。node 可以直接測。 */
+export const STEPS_PER_SEC = 8;
+export function secondAngleDeg(sec){ return Math.floor(sec * STEPS_PER_SEC) / STEPS_PER_SEC * 6; }
 function taipeiMinutes(){
   if(testMinutes !== null) return testMinutes;
   return ((Date.now() + 8 * 3600e3) % 86400e3) / 60000;
@@ -272,6 +283,38 @@ function breguetHand(THREE, L, ringY, ro, ri, w0, w1){
   return merge(THREE, parts);
 }
 
+
+/* ---------------- 秒針：劍形針身 ----------------
+ * 沿 +y，底在 z=0。每一段兩側各一個斜面（邊緣 z=0、中央折線 z=h），用不共用頂點的三角形，
+ * 法線算出來就是平的，所以兩個斜面一亮一暗、折線看得清楚。 */
+function swordBlade(THREE, L){
+  // [y, 半寬, 折線高度]：刀身底部稍窄 → 很快到最寬 → 直到 62% → 收成尖頭
+  const prof = [[0.0030, 0.00055, 0.00060], [0.0075, 0.00078, 0.00085], [0.62 * L, 0.00078, 0.00085], [0.82 * L, 0.00060, 0.00062], [L, 0, 0]];
+  const pos = [];
+  const tri = (a, b, c) => pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  for(let i = 0; i < prof.length - 1; i++){
+    const [y0, w0, h0] = prof[i], [y1, w1, h1] = prof[i + 1];
+    const Al = [-w0, y0, 0], B = [0, y0, h0], C = [0, y1, h1], Dl = [-w1, y1, 0];
+    const Ar = [w0, y0, 0], Dr = [w1, y1, 0];
+    if(w1 === 0){ tri(Al, B, C); tri(Ar, C, B); }
+    else { tri(Al, B, C); tri(Al, C, Dl); tri(Ar, Dr, C); tri(Ar, C, B); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/* 新月形狀：外圓圓心 (0,cy)、半徑 ro，挖掉圓心 (0,cy+d)、半徑 ri 的內圓；開口朝 +y（朝鐘心） */
+function crescentShape(THREE, ro, ri, d, cy){
+  const y0 = (ro * ro - ri * ri + d * d) / (2 * d), x0 = Math.sqrt(ro * ro - y0 * y0);
+  const ao = Math.atan2(y0, x0), ai = Math.atan2(y0 - d, x0);
+  const sh = new THREE.Shape();
+  sh.absarc(0, cy, ro, ao, -Math.PI - ao, true);                 // 外緣：右角往下繞到左角
+  sh.absarc(0, cy + d, ri, Math.PI - ai, 2 * Math.PI + ai, false); // 內緣：左角往下繞回右角
+  return sh;
+}
+
 /* ---------------- 立體時標（全部合成一個幾何） ---------------- */
 function appliedMarkers(THREE){
   const parts = [];
@@ -320,7 +363,30 @@ export function createWallClock(THREE, renderer){
   const goldSatin  = gm(0xd09a80, 0.85, 0.42, { side: THREE.DoubleSide });   // 內圈、窗內牆：緞面
   const goldApplied= gm(0xe2a688, 0.92, 0.2);                                 // 立體時標、XII
   const goldHands  = gm(0xe0a487, 0.92, 0.18);                                // 寶璣針
-  const metals = [goldCase, goldBezel, goldSatin, goldApplied, goldHands];
+  // 秒針的熱處理藍鋼：深藍底、金屬度 0.9、粗糙度 0.25；斜看時色相往紫、亮藍偏（onBeforeCompile 的菲涅耳色）
+  const steelBlue = new THREE.MeshPhysicalMaterial({ color: 0x1f3d94, metalness: 0.9, roughness: 0.25,
+    clearcoat: 0.3, clearcoatRoughness: 0.2, envMap: env, envMapIntensity: 1 });
+  steelBlue.customProgramCacheKey = () => 'wallclock-steel-v1';
+  const steelU = { uSteel: { value: 0 } };   // 夜裡藏光讓針身的亮面微微發亮（越暗越亮）
+  steelBlue.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, steelU);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSteel;').replace('#include <emissivemap_fragment>', [
+      '#include <emissivemap_fragment>',
+      '{',
+      '  float sNdv = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);',
+      '  float sF = pow(1.0 - sNdv, 1.2);',
+      '  vec3 sShift = mix(vec3(0.46, 0.30, 0.92), vec3(0.22, 0.46, 1.0), smoothstep(0.1, 0.5, sF));   // 偏紫 → 偏亮藍',
+      '  diffuseColor.rgb = mix(diffuseColor.rgb, sShift, clamp(sF * 0.9, 0.0, 0.55));',
+      '  // 夜間的亮面：朝（右上、前）的斜面比另一面亮，針轉動時兩個斜面輪流亮，折線就看得出來',
+      '  float sFace = pow(max(dot(normal, normalize(vec3(0.55, 0.45, 0.70))), 0.0), 3.0);',
+      '  totalEmissiveRadiance += sShift * sFace * uSteel * 0.55;',
+      '}',
+    ].join('\n'));
+  };
+  const STEEL_GLOW = new THREE.Color(0x3a60d0);
+  // 新月內裡的玫瑰金：跟時針分針同一個金（顏色、金屬度一樣），只是粗糙度稍高，免得大平面把亮處的環境反射整片映成白的
+  const moonGold = goldHands.clone(); moonGold.roughness = 0.30; moonGold.metalness = 0.9; moonGold.envMap = env;
+  const metals = [goldCase, goldBezel, goldSatin, goldApplied, goldHands, steelBlue, moonGold];
   const GLOW = new THREE.Color(0xfff0e0).lerp(new THREE.Color(0xe6dcff), 0.14);   // 淡香檳暖白＋一點點紫
   const GOLD_GLOW = new THREE.Color(0xe0a588);
 
@@ -438,6 +504,31 @@ export function createWallClock(THREE, renderer){
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.0015, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), goldBezel);
   dome.position.z = 0.0043; grp.add(dome);
 
+  /* ---- 秒針（疊在最上面）：群組繞鐘心轉；針身在 y>0，新月尾巴在 y<0 ---- */
+  const secP = new THREE.Group();
+  const SZ = 0.0056;   // 秒針底面的高度（比分針 0.0026、中心蓋 0.0038～0.0058 都高）
+  const blade = new THREE.Mesh(swordBlade(THREE, 0.925 * R), steelBlue);   // 尖端到 0.925R，剛好在分鐘軌（0.945R）內側
+  blade.position.z = SZ; secP.add(blade);
+  { // 護手（劍格）：針身根部一小條橫的
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.00060, 0.0007), steelBlue);
+    guard.position.set(0, 0.0046, SZ + 0.0003); secP.add(guard);
+    // 連到新月的細桿
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.00065, 0.0126, 0.0005), steelBlue);
+    stem.position.set(0, -0.0061, SZ + 0.00025); secP.add(stem);
+    // 新月：外框藍鋼、裡面玫瑰金（跟時針分針同一個材質），金的比藍的高一點點
+    const cyM = -0.0098, ro = 0.0042, ri = 0.0036, dd = 0.0021, inset = 0.0006;
+    const eo = { depth: 0.0003, bevelEnabled: true, bevelThickness: 0.00015, bevelSize: 0.00012, bevelSegments: 2, curveSegments: 40 };
+    const moonB = new THREE.Mesh(new THREE.ExtrudeGeometry(crescentShape(THREE, ro, ri, dd, cyM), eo), steelBlue);
+    moonB.position.z = SZ; secP.add(moonB);
+    const moonG = new THREE.Mesh(new THREE.ExtrudeGeometry(crescentShape(THREE, ro - inset, ri + inset, dd, cyM), Object.assign({}, eo, { depth: 0.0002 })), moonGold);
+    moonG.position.z = SZ + 0.0003; secP.add(moonG);
+  }
+  const secHub = new THREE.Mesh(new THREE.CylinderGeometry(0.0017, 0.0019, 0.0005, 28).rotateX(Math.PI / 2), steelBlue);
+  secHub.position.z = 0.0060; secP.add(secHub);
+  const secDome = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), steelBlue);
+  secDome.position.z = 0.0062; secP.add(secDome);
+  grp.add(secP);
+
   /* ---- 時間：指針和圓盤（只在每 20 秒和切回前景時算，不是每幀） ---- */
   const setTime = () => {
     const mins = taipeiMinutes();
@@ -449,9 +540,22 @@ export function createWallClock(THREE, renderer){
     disc.rotation.z = -(mins / 1440) * Math.PI * 2;
     discU.uRot.value = disc.rotation.z;
   };
-  setTime();
-  setInterval(setTime, 20000);
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setTime(); });
+  /* 秒針每幀檢查：步數（每秒 8 步）沒變就直接返回；變了才寫一次 rotation，整數秒變了才順便更新時針分針和圓盤。
+   * 角度每次都從台灣時間重算（不累加），所以不會漂。 */
+  const STEP_RAD = 6 / STEPS_PER_SEC * Math.PI / 180;
+  let lastStep = -1, lastWhole = -1;
+  function tick(){
+    const sec = taipeiSeconds();
+    const step = Math.floor(sec * STEPS_PER_SEC);
+    if(step === lastStep) return;
+    lastStep = step;
+    secP.rotation.z = -step * STEP_RAD;   // 從鏡頭看順時針，所以取負
+    const whole = Math.floor(sec);
+    if(whole !== lastWhole){ lastWhole = whole; setTime(); }
+  }
+  setTime(); tick();
+  // 分頁切回前景：馬上校正一次（背景時瀏覽器會暫停每幀的動畫）
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ lastStep = lastWhole = -1; tick(); } });
 
   /* ---- 依房間亮暗調兩種光（world.mjs 每幀呼叫，但數值沒變就直接返回，不配置新物件） ----
    * dayK：窗外日光強度（1 最亮 → 約 0.03 最暗），lamps：三盞燈加起來（0..1）。
@@ -467,11 +571,16 @@ export function createWallClock(THREE, renderer){
     discU.uAmb.value = Math.min(1, 0.06 + 0.9 * dayK + 0.45 * lamps);
     goldApplied.emissive.copy(GOLD_GLOW).multiplyScalar(0.22 * glow);   // 時標被藏光微微照亮
     goldHands.emissive.copy(GOLD_GLOW).multiplyScalar(0.10 * glow);
+    steelU.uSteel.value = glow;
+    moonGold.emissive.copy(GOLD_GLOW).multiplyScalar(0.30 * glow);          // 夜裡新月的玫瑰金被藏光照亮一點
+    steelBlue.emissive.copy(STEEL_GLOW).multiplyScalar(0.05 * glow);       // 藏光也微微照亮秒針的藍鋼（金色新月靠 goldHands 的 emissive）
     goldSatin.emissive.copy(GLOW).multiplyScalar(0.035 * glow);          // 內圈底部一點點反光，不做成亮圈
     // 環境反射跟著房間：白天／開燈有金屬光澤，全黑時幾乎沒有（錶殼才會暗下去）
     const envK = Math.min(1, 0.04 + 0.85 * dayK + 0.5 * lamps);
     for(const m of metals) m.envMapIntensity = envK;
     dialMat.envMapIntensity = envK * 0.35;
+    steelBlue.envMapIntensity = envK * 0.7;   // 藍鋼反射收一點，白天才不會洗成淡紫灰
+    moonGold.envMapIntensity = envK * 0.55;
   }
 
   /* ---- 著色器萬一在平板上編譯失敗：圓盤換成普通貼圖材質、錶盤拿掉自訂那段（只是沒有藏光） ---- */
@@ -480,14 +589,17 @@ export function createWallClock(THREE, renderer){
     if(fellBack) return; fellBack = true;
     disc.material = new THREE.MeshBasicMaterial({ map: discTex, color: 0xb0b0b0 });
     discMat.dispose();
+    steelBlue.onBeforeCompile = () => {};
+    steelBlue.customProgramCacheKey = () => 'wallclock-steel-fallback';
+    steelBlue.needsUpdate = true;
     dialMat.onBeforeCompile = () => {};
     dialMat.customProgramCacheKey = () => 'wallclock-dial-fallback';
     dialMat.needsUpdate = true;
   }
 
   return {
-    group: grp, update, setTime, useFallback,
+    group: grp, update, setTime, tick, useFallback,
     // 測試用：指定台灣時間（分鐘，例如 18*60），傳 null 回到真的時間
-    setTestTime: m => { testMinutes = (m === null || m === undefined) ? null : m; setTime(); },
+    setTestTime: m => { testMinutes = (m === null || m === undefined) ? null : m; lastStep = lastWhole = -1; tick(); },
   };
 }
