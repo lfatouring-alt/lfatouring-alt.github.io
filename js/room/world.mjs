@@ -27,17 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214m';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214n';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261214m';
+import { createPhone, PHONE } from './phone.mjs?v=20261214n';
+import { createWallClock } from './wallclock.mjs?v=20261214n';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261214m';
+import { createPerf } from './perf.mjs?v=20261214n';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214m';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214n';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -63,6 +64,11 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // 有它画面才"像游戏"而不是"像预览"
 renderer.toneMappingExposure = 1.02;
+/* 2026/12/14 著色器編譯失敗時（例如平板的 GPU 不吃某段），掛鐘換成不用自訂著色器的版本，其他照舊 */
+renderer.debug.onShaderError = (gl, program, vs, fs) => {
+  console.error('[shader] 編譯失敗', gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+  if(REF && REF.wallClock) REF.wallClock.useFallback();
+};
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -599,7 +605,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214m');
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214n');
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
@@ -783,33 +789,23 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     });
   }
 
-  /* 挂钟：黄铜圈 + 白盘 + 两根针 */
-  {
+  /* 挂钟：2026/12/14 換成貝母面玫瑰金日月盤（加融同意，樣子照錶面設計稿 v6）。
+   * 做法都在 wallclock.mjs；這裡只放位置和大小：中心 (0.26, 1.50)、整個放大 1.5 倍（外徑約 27.6 公分），跟之前一樣。
+   * 萬一新的鐘建立失敗，退回原本的簡單黃銅鐘，房間其他東西照常。 */
+  try {
+    const wc = createWallClock(THREE, renderer);
+    wc.group.position.set(0.26, 1.50, dz + 0.03);
+    wc.group.scale.setScalar(1.5);
+    scene.add(wc.group);
+    REF.wallClock = wc;
+    window.__wallclock = wc;
+  } catch(err) {
+    console.warn('[wallclock] 新掛鐘建立失敗，改用簡單版', err);
     const cl = new THREE.Group();
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.010, 10, 34), M.brass);
-    cl.add(rim);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.080, 34),
-      new THREE.MeshStandardMaterial({ color: 0xfbf4e6, roughness: .9 }));
+    cl.add(new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.010, 10, 34), M.brass));
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.080, 34), new THREE.MeshStandardMaterial({ color: 0xfbf4e6, roughness: .9 }));
     face.position.z = -0.004; cl.add(face);
-    /* 2026/12/14 指針跟著台灣時間走（加融同意）：每根針放進鐘心的轉軸群組，針身往 +y 偏半根長度，繞鐘心轉 */
-    const hourP = new THREE.Group(), minP = new THREE.Group();
-    const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.048, 0.004), M.iron);
-    h1.position.set(0, 0.024, 0.004); hourP.add(h1); cl.add(hourP);
-    const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.062, 0.004), M.iron);
-    h2.position.set(0, 0.031, 0.006); minP.add(h2); cl.add(minP);
-    const setHands = () => {
-      const mins = ((Date.now() + 8 * 3600e3) % 86400e3) / 60000;   // 台灣時間從 0 點起算的分鐘（含秒）
-      const h = Math.floor(mins / 60) % 12, m = mins % 60;
-      // 從鏡頭（+z）看要順時針；three.js 正的 rotation.z 是逆時針，所以取負
-      minP.rotation.z = -(m / 60) * Math.PI * 2;
-      hourP.rotation.z = -((h + m / 60) / 12) * Math.PI * 2;
-    };
-    setHands();
-    setInterval(setHands, 20000);
-    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setHands(); });
-    cl.position.set(0.26, 1.50, dz + 0.03);
-    cl.scale.setScalar(1.5);   // 2026/12/14 整個鐘放大 1.5 倍（約 28 公分），中心不動
-    scene.add(cl);
+    cl.position.set(0.26, 1.50, dz + 0.03); cl.scale.setScalar(1.5); scene.add(cl);
   }
 
   /* 搁板：最后放到床头上方，摆书 + 两只布偶 —— 米塔房间最起作用就是这种"随手放" */
@@ -2016,6 +2012,12 @@ const C_OFF_PENDANT = new THREE.Color(0x15120f);   // 2026/12/14 頂燈關掉時
 const MON_ON = new THREE.Color(0xffffff), MON_OFF = new THREE.Color(0x0b0d10);   // 電腦螢幕開／關的顏色（乘在桌布上）
 function animateInts(dt){
   tickDaylight(dt);
+  if(REF.wallClock){   // 2026/12/14 掛鐘的藏光和日月窗小燈：跟著窗外亮暗和三盞燈（值沒變就直接返回）
+    const lamps = Math.min(1, (REF.lampLight ? REF.lampLight.intensity / 1.15 * 0.5 : 0)
+      + (REF.pendantLight ? REF.pendantLight.intensity / 1.5 * 0.8 : 0)
+      + (REF.floorLight ? REF.floorLight.intensity / 1.25 * 0.6 : 0));
+    REF.wallClock.update(DAY.k, lamps);
+  }
   const k = Math.min(1, dt * 6.5);
   if(REF.lampLight){
     REF.lampLight.intensity += ((REF.lampOn ? 1.15 : 0) - REF.lampLight.intensity) * k;
