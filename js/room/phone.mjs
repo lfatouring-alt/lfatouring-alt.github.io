@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND } from './spec.mjs?v=20261215a';
+import { PHONE_STAND } from './spec.mjs?v=20261215b';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -46,6 +46,11 @@ export const HELD_BONES = ['rightUpperArm', 'rightLowerArm', 'rightHand', ...FIN
 export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveArm, animApplied, perfApplied, perfStop }) {
   const armSignOf = () => (getVrm()?.meta?.metaVersion === '1' ? -1 : 1);   // VRM 1.0 和 0.x 左右轉向相反
   let obj = null, k = 1, ready = false;
+  /* 2026/12/15 手機螢幕（加融同意）：一張圖貼在螢幕面上，自己發光（MeshBasicMaterial，跟電腦螢幕一樣），
+   * 前面一盞小聚光燈往螢幕正前方照；開關慢慢過渡。圖片載不進來就什麼都不加，手機跟原本一樣。 */
+  const screen = { on: true, k: 1, mat: null, light: null, ready: false };
+  const SCREEN_ON = new THREE.Color(0xffffff), SCREEN_OFF = new THREE.Color(0x0b0d10);   // 跟電腦螢幕同一組開關顏色
+  const SCREEN_LIGHT = 0.6;   // 小聚光燈開著時的亮度（電腦螢幕是 2.0，手機小很多）
   let base = null, headBase = null, neckOn = false;
   const V = () => new THREE.Vector3();
   const wp = b => { const p = V(); b.getWorldPosition(p); return p; };
@@ -53,11 +58,54 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   new GLTFLoader().load(PHONE.url, g => {
     obj = g.scene; obj.name = 'phone';
     obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    addScreen();
     const len = new THREE.Box3().setFromObject(obj).getSize(V()).z;
     k = PHONE.height / (len > 0.001 ? len : 0.1476);
     ready = true;
     if (state.phone) toHand(); else park();
   }, undefined, e => console.warn('[phone] 手機載不進來（其他照常）：' + (e?.message || e)));
+
+  /* 手機螢幕：模型原本螢幕上有四塊彩色的小方塊（桌布圖示），蓋上一片貼圖平面。
+   * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
+   * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
+  function addScreen(){
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261215b', tex => {
+      try {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: SCREEN_ON.clone(), toneMapped: true });
+        const geo = new THREE.PlaneGeometry(0.0652, 0.1400);
+        geo.rotateX(-Math.PI / 2);   // 正面從 +z 轉到 +y；平面的 +y（圖的上方）轉到 -z，所以下面把 V 翻過來
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+        const plane = new THREE.Mesh(geo, mat);
+        plane.position.set(-0.00006, 0.01045, 0.00005);
+        plane.name = 'phoneScreen';
+        obj.add(plane);
+        obj.traverse(o => { if (o.isMesh && o.material && /tile_/.test(o.material.name || '')) o.visible = false; });
+        const light = new THREE.SpotLight(0x9cc4ee, SCREEN_LIGHT, 0.45, 0.8, 0.85, 2);
+        light.position.set(0, 0.0135, 0); obj.add(light);
+        light.target.position.set(0, 0.30, 0); obj.add(light.target);   // 往螢幕正前方（+y）照
+        screen.mat = mat; screen.light = light; screen.ready = true;
+        applyScreen(true);
+      } catch (e) { console.warn('[phone] 手機螢幕加不上（其他照常）：' + (e?.message || e)); }
+    }, undefined, () => console.warn('[phone] 手機螢幕圖載不進來（手機照原本的樣子）'));
+  }
+  function setScreen(on){
+    if (typeof on !== 'boolean') return { ok: false, reason: 'bad_arg' };
+    screen.on = on;
+    return { ok: true, ready: screen.ready, on };
+  }
+  function applyScreen(force){
+    if (!screen.ready) return;
+    const want = screen.on ? 1 : 0;
+    if (!force && Math.abs(screen.k - want) < 1e-4) return;
+    screen.k = force ? want : screen.k + (want - screen.k) * 0.12;
+    if (Math.abs(screen.k - want) < 1e-3) screen.k = want;
+    screen.mat.color.copy(SCREEN_OFF).lerp(SCREEN_ON, screen.k);
+    screen.light.intensity = SCREEN_LIGHT * screen.k;
+  }
+  function tickScreen(){ applyScreen(false); }
 
   /* 收在手機架上：直立、照架子後仰 tilt、螢幕朝椅子，底邊落在底座上、背面靠著背板。
    * 數字對著 world.mjs 裡架子的尺寸算：背板底部前緣在架子座標 (0, 0.0068, 0.0016)。 */
@@ -210,8 +258,10 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     return o;
   }
 
+  const tickAll = (...a) => { tickScreen(); return tick(...a); };
   return {
-    tick, onPose,
-    api: { set: setPhone, holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj },
+    tick: tickAll, onPose,
+    api: { set: setPhone, holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
+      setScreen, screenOn: () => screen.on, screenReady: () => screen.ready },
   };
 }

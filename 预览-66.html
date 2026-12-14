@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215a';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215b';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -217,7 +217,7 @@ buildWorld();
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
 import { createRegistry } from './js/brain/actions.mjs';
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215a';
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215b';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -234,7 +234,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215a';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayResult } from './js/relay.mjs?v=20261215b';   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -838,6 +838,20 @@ R.register({
   },
 });
 
+/* 2026/12/15 手機螢幕開關：外面用 send-act.mjs set_phone_screen '{"on":false}' 遠端設定。直接切，不走路。 */
+R.register({
+  name: 'set_phone_screen',
+  description: '把手機的螢幕打開或關掉（螢幕上的圖和螢幕的光）。',
+  intent: '開關手機螢幕',
+  schema: { on: { type: 'bool' } },
+  run: (w, { on }) => {
+    const P = window.__phone;
+    if (!P || !P.setScreen || typeof on !== 'boolean') return { ok: false, reason: 'unsupported' };
+    P.setScreen(on);
+    return { ok: true, effect: '手機螢幕' + (on ? '打開了' : '關掉了') };
+  },
+});
+
 /* 她自己能要求看一眼。不做成定时看——"一直看着"和"看一眼"是两种关系，
  * 前者是监控。代价：这一下要花一次多模态调用，所以它是个动作，不是背景进程。 */
 R.register({
@@ -1387,6 +1401,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         if (sn.lamps) for (const k of [1, 2, 3]) setInt(LAMP_LABEL[k], sn.lamps[k]);
         if (sn.curtain !== undefined) setInt('窗帘', sn.curtain === 'open' || sn.curtain === true);
         if (typeof sn.monitor === 'boolean') setInt('电脑屏幕', sn.monitor);   // 2026/12/14 電腦螢幕；沒寫就維持預設（開）
+        if (typeof sn.phoneScreen === 'boolean' && window.__phone && window.__phone.setScreen) { window.__phone.setScreen(sn.phoneScreen); done.push('phoneScreen:' + (sn.phoneScreen ? 'on' : 'off')); }   // 2026/12/15 手機螢幕；沒寫就維持預設（開）
         if (Number.isInteger(sn.daylight) && window.__setDaylight) { window.__setDaylight(sn.daylight); done.push('daylight:' + sn.daylight); }
         /* 3 手机：姿势摆好之后再拿起或收回；要拿就等手机模型载好（最多 10 秒） */
         if (sn.phone === 'held' || sn.phone === 'parked') {
