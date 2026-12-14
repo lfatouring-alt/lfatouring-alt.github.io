@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND } from './spec.mjs?v=20261215e';
+import { PHONE_STAND } from './spec.mjs?v=20261215f';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -52,6 +52,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   const SCREEN_ON = new THREE.Color(0xffffff), SCREEN_OFF = new THREE.Color(0x0b0d10);   // 跟電腦螢幕同一組開關顏色
   const SCREEN_LIGHT = 0.6;   // 小聚光燈開著時的亮度（電腦螢幕是 2.0，手機小很多）
   let base = null, headBase = null, neckOn = false;
+  let up = false;   // 2026/12/15 e：手機現在是舉起來看（true）還是放低垂在身側（false）；只在 state.phone 時有意義
   const V = () => new THREE.Vector3();
   const wp = b => { const p = V(); b.getWorldPosition(p); return p; };
 
@@ -69,7 +70,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261215e', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261215f', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -179,7 +180,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   /* 每幀（動作層之後、vrm.update 之前）：解右手 IK、把手腕轉到螢幕朝眼睛 */
   let last = null;
   function tick() {
-    if (!state.phone || !getVrm()?.humanoid) return;
+    if (!state.phone || state.phoneRaised === false || !getVrm()?.humanoid) return;
     const up = nbone('rightUpperArm'), hand = nbone('rightHand'), head = nbone('head');
     if (!up || !hand || !head) return;
     holder.updateMatrixWorld(true);
@@ -214,13 +215,14 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
       perfStop();
       snapshot();
       state.phone = true;
-      grip(); neck(true); eyes(true); toHand();
+      up = state.phoneRaised !== false;
+      grip(); neck(up); eyes(up); toHand();
     } else {
       state.phone = false;
       if (base) for (const n in base) nbone(n)?.rotation.set(base[n][0], base[n][1], base[n][2]);
       const A = animApplied(); for (const n of HELD_BONES) A?.delete(n);
       const hd = nbone('head'); if (hd && headBase) hd.rotation.copy(headBase);
-      neck(false); eyes(false); park();
+      neck(false); eyes(false); up = false; park();
       if (state.ik === 'desk') state.ikDirty = true;   // 書桌前：手放回桌面那套 IK 重算一次
     }
     return { ok: true };
@@ -230,7 +232,26 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   function onPose() {
     neckOn = false;
     if (!state.phone) return;
-    snapshot(); grip(); neck(true); eyes(true);
+    snapshot(); grip(); up = state.phoneRaised !== false; neck(up); eyes(up);
+  }
+
+  /* 2026/12/15 e：拿著手機的兩種站姿。raised=true 舉起來看（原本的 look_phone 姿勢）；
+   * raised=false 手臂放鬆垂在身側、手機鬆鬆握著、頭不看它（沒有伸手動畫，直接切）。
+   * 沒拿著手機時呼叫 = 先拿起來再用那個姿勢。走路時保持目前設定的姿勢（拿著時手臂本來就不擺）。 */
+  function setRaised(r) {
+    r = !!r;
+    state.phoneRaised = r;
+    if (!state.phone) return setPhone(true);
+    if (r === up) return { ok: true, same: true };
+    if (r) {
+      up = true; neck(true); eyes(true);
+    } else {
+      up = false; last = null;
+      if (base) for (const n of HELD_BONES) if (base[n]) nbone(n)?.rotation.set(base[n][0], base[n][1], base[n][2]);
+      const A = animApplied(); for (const n of HELD_BONES) A?.delete(n);
+      grip(); neck(false); eyes(false);
+    }
+    return { ok: true };
   }
 
   /* 測試用：量手肘角度、手機離眼睛多遠、螢幕有沒有朝眼睛 */
@@ -261,7 +282,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   const tickAll = (...a) => { tickScreen(); return tick(...a); };
   return {
     tick: tickAll, onPose,
-    api: { set: setPhone, holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
+    api: { set: setPhone, setRaised, raised: () => (state.phone ? up : null), holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
       setScreen, screenOn: () => screen.on, screenReady: () => screen.ready },
   };
 }

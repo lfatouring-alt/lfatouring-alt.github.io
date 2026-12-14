@@ -172,7 +172,7 @@ export function attachRoom(win, { registry } = {}) {
     const lines = [];
     lines.push('我在 (' + f2(px) + ', ' + f2(pz) + ')，' + (POSE_ZH_NAV[state.poseName] || state.poseName)
       + '，面向 ' + Math.round(fd.d) + '°（' + fd.word + '）'
-      + (win.__phone?.holding?.() ? '，手上拿著手機' : '，沒拿手機')
+      + (win.__phone?.holding?.() ? (win.__phone.raised?.() === false ? '，手機拿在手上、手放低垂在身側' : '，手上拿著手機舉起來看') : '，沒拿手機')
       + (win.__CLOTHES ? '，' + win.__CLOTHES.describe() : ''));
     lines.push('座標：x 往畫面右邊、z 往鏡頭；面向 0° 面向鏡頭，+90° 面向畫面右邊，±180° 背對鏡頭，-90° 面向畫面左邊。');
     lines.push('離預設鏡頭 ' + f2(Math.hypot(cam.x - px, cam.z - pz)) + ' 公尺（鏡頭在 (' + f2(cam.x) + ', ' + f2(cam.z) + ')）。');
@@ -406,7 +406,10 @@ export function attachRoom(win, { registry } = {}) {
       run: () => {
         const P = win.__phone;
         if (!P || !P.ready()) return { ok: false, reason: 'no_phone', by: 'room', message: '手機還沒準備好' };
-        if (P.holding()) return { ok: true, effect: '本來就在看手機' };
+        if (P.holding()) {
+          if (P.raised && P.raised() === false) { P.setRaised(true); return { ok: true, effect: '把手機舉起來看' }; }   // 2026/12/15 e：低垂時 look_phone = 舉起來
+          return { ok: true, effect: '本來就在看手機' };
+        }
         const r = P.set(true);
         return r.ok ? { ok: true, effect: '拿起手機在看' } : { ok: false, reason: r.reason || 'no_phone', by: 'room', message: r.message || '拿不起手機' };
       },

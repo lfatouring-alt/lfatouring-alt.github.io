@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215e';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215f';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -216,8 +216,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261215e';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215e';
+import { createRegistry } from './js/brain/actions.mjs?v=20261215f';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215f';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -234,7 +234,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215e';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayResult } from './js/relay.mjs?v=20261215f';   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -575,7 +575,7 @@ const POSE_ZH = { stand: '站着', sit: '坐着', lie: '躺着', walking: '走�
 const ACT_ZH = {
   look_at: '转头看了一眼', go_to: '走过去', use_furniture: '过去用了下',
   toggle: '按了下开关', stand_up: '站起来', idle_pose: '换了个姿势',
-  look_phone: '拿起手機看', put_phone_away: '把手機收起來',
+  look_phone: '拿起手機看', put_phone_away: '把手機收起來', phone_up: '把手機舉起來看', phone_down: '把手機放低拿在手上',
 };
 /* 快照的形状归 js/brain/world.mjs 管（pose / near / lights），这里只负责把屋子里的
    东西**抄**进那个形状。坐标一律不出屋子：她不需要知道自己在 x=1.22。 */
@@ -851,6 +851,22 @@ R.register({
     return { ok: true, effect: '手機螢幕' + (on ? '打開了' : '關掉了') };
   },
 });
+
+/* 2026/12/15 e 拿著手機的兩種站姿：phone_up 舉起來看、phone_down 手臂放低垂在身側（手機還在手上、頭不看它）。
+ * 沒拿手機時兩個都會先拿起來。直接切，不走路；走路時保持目前的姿勢。send-act.mjs phone_up '{}' / phone_down '{}'；快照 "phone":"held","phoneRaised":false */
+for (const [nm, raised, zh] of [['phone_up', true, '把手機舉起來看'], ['phone_down', false, '手機放低，拿在手上']]) {
+  R.register({
+    name: nm,
+    description: raised ? '拿著手機舉起來看（沒拿就先拿起來）' : '拿著手機但手放低垂在身側、不看它（沒拿就先拿起來）',
+    intent: zh,
+    run: () => {
+      const P = window.__phone;
+      if (!P || !P.ready || !P.ready()) return { ok: false, reason: 'no_phone', message: '手機還沒準備好' };
+      const r = P.setRaised(raised);
+      return r.ok ? { ok: true, effect: zh } : { ok: false, reason: r.reason || 'no_phone', message: r.message || '做不到' };
+    },
+  });
+}
 
 /* 2026/12/15 脫衣服／穿衣服（加融同意）：take_off / put_on {slot: top|bottom|shoes|all}。直接換，不走路。 */
 {
@@ -1429,6 +1445,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           if (sn.phone === 'held') for (let i = 0; i < 100 && !(P && P.ready && P.ready()); i++) await sleep(100);
           const r = P ? P.set(sn.phone === 'held') : { ok: false };
           done.push('phone:' + sn.phone + (r.ok ? '' : '(未成)'));
+          if (sn.phone === 'held' && typeof sn.phoneRaised === 'boolean' && P && P.setRaised) { P.setRaised(sn.phoneRaised); done.push('phoneRaised:' + sn.phoneRaised); }   // 2026/12/15 e：舉起來(true)／垂在身側(false)
         }
         window.__poke && window.__poke();
         percept.observe(worldSnap(), { by: 'none' });     // 重新立基线：这是开机摆放，不是"灯刚被关掉"
