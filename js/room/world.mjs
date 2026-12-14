@@ -27,18 +27,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215q';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215r';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215q';
-import { createWallClock } from './wallclock.mjs?v=20261215q';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215r';
+import { createOutsideView } from './outside.mjs?v=20261215r';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215r';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215q';
+import { createPerf } from './perf.mjs?v=20261215r';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215q';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215r';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -256,7 +257,7 @@ const DAY_K = [1,2,3,4,5].map(l => Math.pow(1 - (l - 1) / 4 * (1 - DAY_P5), 2.2)
 const DAY = {
   level: 1, k: 1,
   base: { hemi: hemi.intensity, sun: sun.intensity, fill: fill.intensity, bounce: bounce.intensity },
-  glass: null, sky: null, glassC: null, skyC: null,
+  glass: null, sky: null, glassC: null, skyC: null, outside: null,
   bg: scene.background.clone(), fog: scene.fog.color.clone(),
 };
 /* 2026/12/14 窗外光自動跟著台灣時間（加融定的時間表）：
@@ -306,7 +307,8 @@ function tickDaylight(dt){
   fill.intensity = DAY.base.fill * k;
   bounce.intensity = DAY.base.bounce * k;
   if(DAY.glass){ DAY.glassC ||= DAY.glass.material.color.clone(); DAY.glass.material.color.copy(DAY.glassC).multiplyScalar(k); }
-  if(DAY.sky){ DAY.skyC ||= DAY.sky.material.color.clone(); DAY.sky.material.color.copy(DAY.skyC).multiplyScalar(k); }
+  if(DAY.outside){ DAY.outside.update(dt, k); }   // 2026/12/15 r：窗外風景自己用 k 算日／黃昏／夜，夜景不再乘 k
+  else if(DAY.sky){ DAY.skyC ||= DAY.sky.material.color.clone(); DAY.sky.material.color.copy(DAY.skyC).multiplyScalar(k); }
   scene.background.copy(DAY.bg).multiplyScalar(k);
   scene.fog.color.copy(DAY.fog).multiplyScalar(k);
 }
@@ -386,6 +388,8 @@ const wz0 = winZ - winW/2, wz1 = winZ + winW/2;      // -0.82 ~ -0.22
  * 位置不動：中心還在 winZ（左牆、床後面）。尺寸都相對左牆內面 lx、後牆內面 dz、層高 ROOM.h 寫，明天加大房間時跟著牆走。
  * 玻璃寬 = 原本窗簾桿長 (wz1-wz0)+0.95 ≈ 1.55；下面離地 FW.bottom（細底框），上面留窗簾盒的位置。固定窗，不能開。 */
 const FLOOR_WINDOW = true;
+/* 2026/12/15 r：窗外風景（照片＋會動的燈／雲／日月）。OUTSIDE_VIEW = false 就回到舊的一整塊白板天空 + 半透明乳白玻璃（舊程式碼在下面 else 裡保留）。 */
+const OUTSIDE_VIEW = true;
 const FW = {
   z: winZ,                                  // 中心（沿左牆）
   w: (wz1 - wz0) + 0.95,                    // 玻璃寬 ≈ 1.55
@@ -486,17 +490,45 @@ if (!FLOOR_WINDOW) {
   rod.rotation.x = Math.PI/2;
 } else {
   /* ---- 落地窗：玻璃 + 細框 + 直棂 + 窗簾盒 + 落地窗簾（原本的窗簾桿藏起來，程式碼在上面保留） ---- */
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(FW.w, FW.h),
-    new THREE.MeshBasicMaterial({ color:0xfff6e2, transparent:true, opacity:.82 }));
-  glass.rotation.y = Math.PI/2;
-  glass.position.set(lx - 0.03, FW.yc, FW.z);
-  scene.add(glass);
+  if (!OUTSIDE_VIEW) {
+    /* 舊：半透明乳白玻璃 + 一整塊過曝的白板天（OUTSIDE_VIEW = false 時用這個） */
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(FW.w, FW.h),
+      new THREE.MeshBasicMaterial({ color:0xfff6e2, transparent:true, opacity:.82 }));
+    glass.rotation.y = Math.PI/2;
+    glass.position.set(lx - 0.03, FW.yc, FW.z);
+    scene.add(glass);
 
-  // 窗外那塊「過曝的天」：比洞大一圈，從房間裡看不會露縫
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(FW.w + 1.2, ROOM.h + 0.8), new THREE.MeshBasicMaterial({ color:0xfffaf0 }));
-  sky.rotation.y = Math.PI/2; sky.position.set(lx - 0.16, ROOM.h/2, FW.z);
-  scene.add(sky);
-  DAY.glass = glass; DAY.sky = sky;
+    // 窗外那塊「過曝的天」：比洞大一圈，從房間裡看不會露縫
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(FW.w + 1.2, ROOM.h + 0.8), new THREE.MeshBasicMaterial({ color:0xfffaf0 }));
+    sky.rotation.y = Math.PI/2; sky.position.set(lx - 0.16, ROOM.h/2, FW.z);
+    scene.add(sky);
+    DAY.glass = glass; DAY.sky = sky;
+  } else {
+    /* 新：幾乎看不見的玻璃（只有很淡的斜向反光），窗外是無限遠的風景（outside.mjs） */
+    const gc = document.createElement('canvas'); gc.width = 128; gc.height = 256;
+    const gx = gc.getContext('2d');
+    gx.clearRect(0, 0, 128, 256);
+    const band = (x0, w, a) => {
+      const g = gx.createLinearGradient(x0, 0, x0 + w, 0);
+      g.addColorStop(0, 'rgba(235,242,255,0)'); g.addColorStop(0.5, 'rgba(235,242,255,' + a + ')'); g.addColorStop(1, 'rgba(235,242,255,0)');
+      gx.save(); gx.translate(64, 128); gx.rotate(0.38); gx.translate(-64, -128);
+      gx.fillStyle = g; gx.fillRect(x0, -60, w, 380); gx.restore();
+    };
+    band(10, 40, 0.07); band(62, 14, 0.05); band(84, 26, 0.035);
+    const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace;
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(FW.w, FW.h),
+      new THREE.MeshBasicMaterial({ map: gtex, transparent:true, opacity:1, depthWrite:false, toneMapped:false }));
+    glass.rotation.y = Math.PI/2;
+    glass.position.set(lx - 0.03, FW.yc, FW.z);
+    glass.renderOrder = 5;
+    scene.add(glass);
+
+    const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215r' });
+    if (!isNaN(skyHr)) OV.hourOverride = skyHr;
+    scene.add(OV.mesh);
+    DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
+  }
 
   // 細框：左右兩根 + 上下兩根
   const F = FW.frame, fx = lx + 0.012;
@@ -714,7 +746,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215q');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215r');
   });
   async function msManifest(){
     try {
@@ -729,7 +761,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215q'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215r'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
