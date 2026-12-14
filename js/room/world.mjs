@@ -27,18 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215p';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215q';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215p';
-import { createWallClock } from './wallclock.mjs?v=20261215p';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215q';
+import { createWallClock } from './wallclock.mjs?v=20261215q';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215p';
+import { createPerf } from './perf.mjs?v=20261215q';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215p';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215q';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -382,6 +382,22 @@ const winY = 1.26, winZ = -0.52, winW = 0.60, winH = 0.70;
 const wy0 = winY - winH/2, wy1 = winY + winH/2;      // 0.91 ~ 1.61
 const wz0 = winZ - winW/2, wz1 = winZ + winW/2;      // -0.82 ~ -0.22
 
+/* 2026/12/15 q：落地窗（加融同意，04:16）。FLOOR_WINDOW = false 就回到上面的舊窗（舊窗程式碼都保留）。
+ * 位置不動：中心還在 winZ（左牆、床後面）。尺寸都相對左牆內面 lx、後牆內面 dz、層高 ROOM.h 寫，明天加大房間時跟著牆走。
+ * 玻璃寬 = 原本窗簾桿長 (wz1-wz0)+0.95 ≈ 1.55；下面離地 FW.bottom（細底框），上面留窗簾盒的位置。固定窗，不能開。 */
+const FLOOR_WINDOW = true;
+const FW = {
+  z: winZ,                                  // 中心（沿左牆）
+  w: (wz1 - wz0) + 0.95,                    // 玻璃寬 ≈ 1.55
+  bottom: 0.025,                            // 底框下緣離地
+  pelmetH: 0.14,                            // 窗簾盒高
+  pelmetGap: 0.0,                           // 窗簾盒貼天花板
+  frame: 0.035,                             // 細框寬
+};
+FW.top = ROOM.h - FW.pelmetH - 0.01;         // 玻璃上緣（窗簾盒下緣再低 1 公分）
+FW.z0 = FW.z - FW.w/2; FW.z1 = FW.z + FW.w/2;
+FW.h = FW.top - FW.bottom; FW.yc = (FW.top + FW.bottom)/2;
+
 /* 后墙：门洞里塞一扇门板，门缝透光 */
 function wallBox(w, h, d, x, y, z, mat){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -409,16 +425,23 @@ wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, dz - 0.05, M.wall);
 }
 
 /* 左墙：绕窗洞拼四块（这样阳光是真从洞里进来的） */
-{
+if (!FLOOR_WINDOW) {
   const t = 0.1;
   wallBox(t, wy0, ROOM.d, lx - t/2, wy0/2, 0, M.wallB);                                  // 窗下
   wallBox(t, ROOM.h - wy1, ROOM.d, lx - t/2, (ROOM.h + wy1)/2, 0, M.wallB);               // 窗上
   wallBox(t, wy1 - wy0, wz0 + ROOM.d/2, lx - t/2, winY, (wz0 - ROOM.d/2)/2, M.wallB);     // 窗左
   wallBox(t, wy1 - wy0, ROOM.d/2 - wz1, lx - t/2, winY, (wz1 + ROOM.d/2)/2, M.wallB);     // 窗右
+} else {
+  /* 落地窗：洞從 FW.bottom 到 FW.top，下面不留牆；兩邊牆從地板到天花板；上面只剩一條到天花板 */
+  const t = 0.1;
+  if (FW.bottom > 0.001) wallBox(t, FW.bottom, ROOM.d, lx - t/2, FW.bottom/2, 0, M.wallB);
+  wallBox(t, ROOM.h - FW.top, ROOM.d, lx - t/2, (ROOM.h + FW.top)/2, 0, M.wallB);
+  wallBox(t, FW.top - FW.bottom, FW.z0 + ROOM.d/2, lx - t/2, FW.yc, (FW.z0 - ROOM.d/2)/2, M.wallB);
+  wallBox(t, FW.top - FW.bottom, ROOM.d/2 - FW.z1, lx - t/2, FW.yc, (FW.z1 + ROOM.d/2)/2, M.wallB);
 }
 
 /* 窗：玻璃（自己发光，不参与光照）+ 窗框 + 窗台 + 两边窗帘 */
-{
+if (!FLOOR_WINDOW) {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH),
     new THREE.MeshBasicMaterial({ color:0xfff6e2, transparent:true, opacity:.82 }));
   glass.rotation.y = Math.PI/2;
@@ -461,6 +484,62 @@ wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, dz - 0.05, M.wall);
   REF.curtains.forEach(p => REF.curtainGroup.add(p.m));
   const rod = cyl(0.012, 0.012, (wz1 - wz0) + 0.95, M.metal, lx + 0.07, 1.83, winZ);
   rod.rotation.x = Math.PI/2;
+} else {
+  /* ---- 落地窗：玻璃 + 細框 + 直棂 + 窗簾盒 + 落地窗簾（原本的窗簾桿藏起來，程式碼在上面保留） ---- */
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(FW.w, FW.h),
+    new THREE.MeshBasicMaterial({ color:0xfff6e2, transparent:true, opacity:.82 }));
+  glass.rotation.y = Math.PI/2;
+  glass.position.set(lx - 0.03, FW.yc, FW.z);
+  scene.add(glass);
+
+  // 窗外那塊「過曝的天」：比洞大一圈，從房間裡看不會露縫
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(FW.w + 1.2, ROOM.h + 0.8), new THREE.MeshBasicMaterial({ color:0xfffaf0 }));
+  sky.rotation.y = Math.PI/2; sky.position.set(lx - 0.16, ROOM.h/2, FW.z);
+  scene.add(sky);
+  DAY.glass = glass; DAY.sky = sky;
+
+  // 細框：左右兩根 + 上下兩根
+  const F = FW.frame, fx = lx + 0.012;
+  [-1, 1].forEach(sg => rbox(0.05, FW.h + 2*F, F, 0.006, M.trim, fx, FW.yc, FW.z + sg * (FW.w/2 + F/2)));
+  rbox(0.05, F, FW.w + 2*F, 0.006, M.trim, fx, FW.bottom + F/2, FW.z);        // 底框（下緣在 FW.bottom，離地 2.5 公分）
+  rbox(0.05, F, FW.w + 2*F, 0.006, M.trim, fx, FW.top + F/2, FW.z);           // 頂框
+  // 兩根直棂，把玻璃分成三片，像拉門窗但不開
+  [-1, 1].forEach(sg => rbox(0.035, FW.h, 0.026, 0.005, M.trim, lx + 0.008, FW.yc, FW.z + sg * FW.w/6));
+
+  // 窗簾盒：貼在左牆和天花板交接處，比玻璃寬，蓋住窗簾軌道
+  const pelW = FW.w + 0.70, pelD = 0.16, pelY = ROOM.h - FW.pelmetGap - FW.pelmetH/2;
+  rbox(pelD, FW.pelmetH, pelW, 0.012, M.trim, lx + pelD/2, pelY, FW.z);
+  rbox(pelD + 0.012, 0.018, pelW + 0.02, 0.006, M.paintS, lx + (pelD + 0.012)/2, ROOM.h - FW.pelmetGap - FW.pelmetH - 0.009, FW.z);  // 盒底一條細邊
+
+  // 落地窗簾：從窗簾盒下緣垂到地板，保留正弦摺皺；開＝推到玻璃兩旁，關＝蓋住玻璃
+  const cTop = ROOM.h - FW.pelmetH - 0.02, cBot = 0.012, cH = cTop - cBot, cY = (cTop + cBot)/2;
+  const cW = FW.w/2 + 0.06;
+  const cx = lx + pelD - 0.05;
+  function curtainL(zc, zOpen){
+    const g = new THREE.PlaneGeometry(cW, cH, 26, 6);
+    const p = g.attributes.position;
+    for(let i = 0; i < p.count; i++){
+      const u = p.getX(i) / cW + 0.5;
+      p.setZ(i, Math.sin(u * Math.PI * 9) * 0.026);
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, M.fabric);
+    m.rotation.y = Math.PI/2;
+    m.position.set(cx, cY, zc);
+    m.castShadow = true; m.receiveShadow = true;
+    // 左邊玻璃到後牆只剩約 0.30，整片推不進去；開的時候把布收攏（scale.x），關的時候展開
+    const sOpen = Math.min(1, bunch / cW);
+    m.scale.x = sOpen;
+    REF.curtains.push({ m, z0: zc, z1: zOpen, s0: 1, s1: sOpen });
+    scene.add(m);
+  }
+  // 關：兩片各蓋一半，中間稍微重疊；開：往兩邊推到玻璃旁並收攏
+  const bunch = 0.26;
+  curtainL(FW.z0 + cW/2 - 0.02, FW.z0 - bunch/2 - 0.01);
+  curtainL(FW.z1 - cW/2 + 0.02, FW.z1 + bunch/2 + 0.01);
+  REF.curtainGroup = new THREE.Group();
+  scene.add(REF.curtainGroup);
+  REF.curtains.forEach(p => REF.curtainGroup.add(p.m));
 }
 
 /* 右墙（镜头这侧，只露一条，负责"关起门来"的边界） */
@@ -470,7 +549,12 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, 0, M.wallB);
 {
   const sk = (w, d, x, z) => rbox(w, 0.07, d, 0.012, M.trim, x, 0.035, z);
   sk(ROOM.w, 0.03, 0, dz + 0.015);
-  sk(0.03, ROOM.d, lx + 0.015, 0);
+  if (!FLOOR_WINDOW) sk(0.03, ROOM.d, lx + 0.015, 0);
+  else {   // 落地窗：左牆踢腳線在窗洞處斷開
+    const a0 = -ROOM.d/2, a1 = FW.z0, b0 = FW.z1, b1 = ROOM.d/2;
+    if (a1 - a0 > 0.01) sk(0.03, a1 - a0, lx + 0.015, (a0 + a1)/2);
+    if (b1 - b0 > 0.01) sk(0.03, b1 - b0, lx + 0.015, (b0 + b1)/2);
+  }
   const cr = (w, d, x, z) => rbox(w, 0.05, d, 0.014, M.trim, x, ROOM.h - 0.025, z);
   cr(ROOM.w, 0.06, 0, dz + 0.03);
   cr(0.06, ROOM.d, lx + 0.03, 0);
@@ -630,7 +714,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215p');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215q');
   });
   async function msManifest(){
     try {
@@ -645,7 +729,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215p'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215q'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -2121,6 +2205,10 @@ function animateInts(dt){
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
     p.m.position.z += (t - p.m.position.z) * k;
+    if (p.s1 != null) {   // 落地窗窗簾：開＝收攏、關＝展開（舊窗沒有 s1，不受影響）
+      const ts = REF.curtainOpen ? p.s1 : p.s0;
+      p.m.scale.x += (ts - p.m.scale.x) * k;
+    }
   });
 }
 
