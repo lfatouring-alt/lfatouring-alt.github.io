@@ -26,6 +26,11 @@ const BOB     = 0.017;          // 每步落地下沉（米）
 
 const ZERO = [0, 0, 0];
 
+/* 拿著手機時（ctx.hold）右手歸 phone.mjs 的 IK 管，這幾根不加偏移（記帳歸零） */
+const HOLD_R = new Set(['rightUpperArm', 'rightLowerArm', 'rightHand',
+  ...['Index', 'Middle', 'Ring', 'Little'].flatMap(F => ['Proximal', 'Intermediate', 'Distal'].map(J => 'right' + F + J)),
+  'rightThumbMetacarpal', 'rightThumbProximal', 'rightThumbDistal']);
+
 export function procedural() {
   return {
     id: 'procedural',
@@ -221,7 +226,9 @@ export function procedural() {
         put(side + 'ThumbProximal', -S * (n(0.12, side === 'left' ? 3.1 : 8.8) * 0.04 + ev * 0.3), 0, 0);
       }
 
-      for (const [name, v] of d) {
+      const held = ctx.hold ? HOLD_R : null;
+      for (const [name, v0] of d) {
+        const v = held && held.has(name) ? ZERO : v0;
         const b = inst.bone(name);
         if (!b) continue;
         const prev = inst.applied.get(name) || ZERO;

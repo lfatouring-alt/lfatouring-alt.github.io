@@ -27,15 +27,17 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR } from './spec.mjs';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214h';
+/* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
+import { createPhone, PHONE } from './phone.mjs?v=20261214h';
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs';
+import { createPerf } from './perf.mjs?v=20261214h';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214g';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214h';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -599,6 +601,16 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   lampG.position.set(0.34, DESK.top, -0.13);
   g.add(lampG);
 
+  // 手機架：她右手邊、靠近她的桌角，用黑鐵色跟桌腿、顯示器一致；底座 + 後仰背板 + 前擋邊
+  const stand = new THREE.Group(); stand.name = 'phoneStand';
+  rbox(0.065, 0.006, 0.060, 0.002, M.iron, 0, 0.003, 0, stand);                    // 底座 6.5×6 公分
+  const backP = rbox(0.056, 0.070, 0.005, 0.002, M.iron, 0, 0, 0, stand);          // 背板，高 7 公分
+  backP.rotation.x = PHONE_STAND.tilt;                                              // 往後仰 18 度
+  backP.position.set(0, 0.006 + 0.035*Math.cos(PHONE_STAND.tilt), 0.004 + 0.035*Math.sin(PHONE_STAND.tilt));
+  rbox(0.056, 0.012, 0.006, 0.002, M.iron, 0, 0.012, -0.021, stand);              // 前擋邊，高 1.2 公分，和背板之間留約 1.5 公分放手機
+  stand.position.set(PHONE_STAND.x, PHONE_STAND.y, PHONE_STAND.z);
+  g.add(stand);
+
   g.position.set(DESK.x, 0, DESK.z);
   g.rotation.y = DESK.rot;
   scene.add(g);
@@ -832,6 +844,7 @@ const state = {
   t: 0, walking: false,
   pending: null,
   ik: null, ikDirty: false,
+  phone: false,          // 2026/12/14 正在看手機（phone.mjs 管）
   /* 她"主动看向某处"（lookAt 端口写的）。null 时头跟鼠标。
    * until 到点自动失效——注意力是有时效的，不能一直盯着一个地方。 */
   look: null,
@@ -845,6 +858,7 @@ const ANIM_SET = createAnimatorSet();
 ANIM_SET.register(procedural());
 ANIM_SET.register(clipAnimator());
 let ANIM = null;
+let PHONE_API = null;   // 手機，在表現層建好之後才接（見 createPhone）
 
 function mountAnim(){
   if(!vrm?.humanoid){ ANIM = null; return; }
@@ -1465,6 +1479,7 @@ function applyPose(name){
    * 不清的话下一帧会按旧账减一遍，把刚摆好的姿势减坏（腿僵在半空，还查不出来）。
    * 只清账、不动骨头——这一刻骨头就是它该有的样子。 */
   ANIM?.forget();
+  PHONE_API?.onPose();   // 拿著手機換姿勢：新姿勢擺好後重新拿好
 }
 
 /* ---------- 互动 ---------- */
@@ -1981,6 +1996,10 @@ const perfGesture = PERF_API.gesture;
 const perfOnSay = PERF_API.onSay;
 const perfOnEmotion = PERF_API.onEmotion;
 const perfTick = PERF_API.tick;
+PHONE_API = createPhone({ THREE, scene, state, holder, getVrm: () => vrm, nbone, solveArm,
+  animApplied: () => ANIM?.raw?.applied || null,
+  perfApplied: () => PERF_API.PERF.applied,
+  perfStop: () => { PERF_API.clear(); PERF_API.PERF.g = null; } });
 window.__PERF = PERF_API.debug;
 
 function tick(){
@@ -2032,7 +2051,14 @@ function tick(){
      * 这里只剩"头往哪看"——那是感知，不是动作。 */
     if(vrm.humanoid){
       // 躺下时不追鼠标（仰面朝天还转头很怪）
-      if(state.poseName !== 'lie'){
+      if(state.phone){
+        // 看手機時頭不跟滑鼠：固定低頭（脖子那份在 phone.mjs 加）
+        const head = nbone('head');
+        if(head){
+          head.rotation.y += (0 - head.rotation.y) * Math.min(1, dt*6);
+          head.rotation.x += (PHONE.headX - head.rotation.x) * Math.min(1, dt*6);
+        }
+      } else if(state.poseName !== 'lie'){
         const head = nbone('head');
         if(head){
           /* 她"看向某处"时优先用它（lookAt 端口设的，2.5 秒有效），
@@ -2062,9 +2088,10 @@ function tick(){
     const animSpeed = (state.poseName === 'stand' || state.poseName === 'walking')
       ? Math.min(2.6, dt > 0 ? _prevPos.distanceTo(state.pos) / dt : 0)
       : 0;
-    const animOut = ANIM ? ANIM.update(dt, { speed: animSpeed, pose: state.poseName, t: state.t }) : null;
+    const animOut = ANIM ? ANIM.update(dt, { speed: animSpeed, pose: state.poseName, t: state.t, hold: !!state.phone }) : null;
     /* 落脚那一下的下沉加在这里。不加的话，腿在动、人还是像被一根线吊着滑过去。 */
     holder.position.y = state.lift + (animOut?.bob || 0);
+    PHONE_API?.tick();     // 拿著手機：右手 IK + 手腕轉向，要在 vrm.update 之前
 
     const em = vrm.expressionManager;
     if(em){
@@ -2169,6 +2196,7 @@ window.__walk = walkTo;
 window.__ANIM = () => (ANIM ? { id: ANIM.id, label: ANIM.label, clips: ANIM.clips, ...(ANIM.state() || {}) } : null);
 window.__ANIMS = () => ANIM_SET.ids();
 window.__poke = poke;
+window.__phone = PHONE_API.api;   // 測試／動作橋用：set(true|false)、holding()、measure()
 
 /* 这一段（3D 那套）装完了。打勾时顺手带上"装成了什么样"的数字——
  * 冒烟测试除了看勾，还能核对数字；只打一个 true，等于只说"跑到了这儿"。 */

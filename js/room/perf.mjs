@@ -69,6 +69,7 @@ function perfClear(){
 
 /* 演一个。忙的时候不硬插：正在演的那个走完 70% 才让位；已经演完的直接换。 */
 function perfGesture(kind){
+  if(state.phone) return { ok: false, reason: 'holding_phone' };   // 看手機時不演手勢
   const g = GEST[kind];
   if(!g){ console.warn('[perf] 没有这个手势：' + kind); return { ok: false, reason: 'unknown_gesture' }; }
   if(PERF.g){
@@ -114,6 +115,8 @@ function perfTick(dt){
   const camWant = PERF.speaking ? 0.97 : 1;
   PERF.camK += (camWant - PERF.camK) * Math.min(1, dt*2.2);
 
+  if(state.phone && PERF.g){ perfClear(); PERF.g = null; }   // 拿起手機：手勢立刻收掉
+
   // 正在演的，推进一步
   if(PERF.g){
     const u = Math.min(1, (perfNow() - PERF.g.t0) / 1000 / PERF.g.dur);
@@ -127,7 +130,7 @@ function perfTick(dt){
   /* 待机：不忙的时候自己找点事做。
    * 间隔 6–13 秒，节奏刻意不齐——齐了就成了节拍器，那是机器人。
    * 只在"站着、没走、没说话"时进行：坐着躺着要靠骨骼姿势，这套站姿偏移会把它们弄形变。 */
-  const idle = !PERF.g && !state.walking && !PERF.speaking && state.poseName === 'stand';
+  const idle = !PERF.g && !state.walking && !PERF.speaking && state.poseName === 'stand' && !state.phone;
   if(idle && perfNow() > PERF.nextIdle){
     const pool = ['shift','glance','tidy','glance','shift'];
     perfGesture(pool[Math.floor(Math.random()*pool.length)]);

@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261214g';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261214h';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -217,7 +217,7 @@ buildWorld();
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
 import { createRegistry } from './js/brain/actions.mjs';
-import { attachRoom } from './js/brain/room-bridge.mjs';
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261214h';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -575,6 +575,7 @@ const POSE_ZH = { stand: '站着', sit: '坐着', lie: '躺着', walking: '走�
 const ACT_ZH = {
   look_at: '转头看了一眼', go_to: '走过去', use_furniture: '过去用了下',
   toggle: '按了下开关', stand_up: '站起来', idle_pose: '换了个姿势',
+  look_phone: '拿起手機看', put_phone_away: '把手機收起來',
 };
 /* 快照的形状归 js/brain/world.mjs 管（pose / near / lights），这里只负责把屋子里的
    东西**抄**进那个形状。坐标一律不出屋子：她不需要知道自己在 x=1.22。 */

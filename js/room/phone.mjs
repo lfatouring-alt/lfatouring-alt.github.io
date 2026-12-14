@@ -1,0 +1,217 @@
+/* 手機：拿起來看 / 收回桌上的手機架（2026/12/14）
+ * ============================================================
+ * 只做「看手機」這一件事，四種狀態：站著、走路、坐著、躺著。
+ * 一次指令拿起來，姿勢就固定；下一次指令才放下。只有看，沒有別的手勢。
+ *
+ * 怎麼擺手：不手調每個姿勢的角度，而是重用書桌那套兩骨 IK（solveArm）。
+ *   目標點 = 右肩 + 身體座標裡的一個偏移（往中線、往上下、往前），
+ *   手腕再轉到「螢幕朝她的眼睛、手機長邊朝上」。站、走、坐用同一組數；
+ *   躺著時身體座標本身轉了 90 度，同一套算法就變成「手舉在胸口上方」。
+ *
+ * 跟每幀動作的分工：拿著手機時
+ *   · procedural.mjs 不再給右上臂、右小臂、右手腕、右手指加偏移（ctx.hold）
+ *   · perf.mjs 不演手勢
+ *   · 頭不跟滑鼠，改成固定低頭；眼睛用 VRM lookAt 再往下一點
+ * 收起來時把右手那幾根骨頭還原成拿起前的樣子，每幀動作接著照常加。
+ *
+ * 模型：assets/props/phone_512.glb（原點在背面中心、螢幕朝 +y、長邊沿 z）。
+ * 手部座標的換算假設是 VRM 1.0（正規化骨架 T 字、臉朝 +z、右手指尖朝 -x、掌心朝 -y）。
+ * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
+ */
+import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
+import { PHONE_STAND } from './spec.mjs?v=20261214h';
+
+export const PHONE = {
+  url: 'assets/props/phone_512.glb',
+  height: 0.095,                 // 世界高度（公尺）。原檔長 0.1476 → 縮放約 0.644
+  /* 手機中心相對右肩，世界公尺，身體座標：in = 往身體中線、up = 往頭頂、fwd = 往前（躺著時是往天花板）。
+   * 站／走／坐：手肘彎 90 度多一點、手機在胸前、不貼臉。躺著：手舉在胸口上方。 */
+  target:    { in: 0.05, up: -0.085, fwd: 0.26 },
+  targetLie: { in: 0.09, up: 0.00,   fwd: 0.27 },
+  /* 手肘往哪邊（身體座標 [左, 上, 前]）：站坐時往下、略往外往後；躺著時往外、往腳、往床 */
+  pole:    [-0.3, -1.0, -0.25],
+  poleLie: [-1.0, -0.4, -0.6],
+  grip: { fwd: 0.048, palm: 0.012 },  // 手機背面中心離手腕：往指尖 4.8 公分、往掌心 1.2 公分
+  eye:  { up: 0.06, fwd: 0.06 },      // 眼睛 ≈ 頭骨 + 往上 6 公分 + 往前 6 公分
+  neckX: 0.17, headX: 0.26,           // 低頭：脖子約 10 度 + 頭約 15 度
+  eyePitch: -10,                      // 眼睛再往下 10 度（VRM lookAt，單位是度）
+  curl: 0.25, thumb: 0.6,             // 手指輕輕彎著托住手機
+};
+
+const FINGERS_R = [];
+['Index','Middle','Ring','Little'].forEach(F => ['Proximal','Intermediate','Distal'].forEach(J => FINGERS_R.push('right'+F+J)));
+['Metacarpal','Proximal','Distal'].forEach(J => FINGERS_R.push('rightThumb'+J));
+export const HELD_BONES = ['rightUpperArm', 'rightLowerArm', 'rightHand', ...FINGERS_R];
+
+export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveArm, animApplied, perfApplied, perfStop }) {
+  const armSignOf = () => (getVrm()?.meta?.metaVersion === '1' ? -1 : 1);   // VRM 1.0 和 0.x 左右轉向相反
+  let obj = null, k = 1, ready = false;
+  let base = null, headBase = null, neckOn = false;
+  const V = () => new THREE.Vector3();
+  const wp = b => { const p = V(); b.getWorldPosition(p); return p; };
+
+  new GLTFLoader().load(PHONE.url, g => {
+    obj = g.scene; obj.name = 'phone';
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const len = new THREE.Box3().setFromObject(obj).getSize(V()).z;
+    k = PHONE.height / (len > 0.001 ? len : 0.1476);
+    ready = true;
+    if (state.phone) toHand(); else park();
+  }, undefined, e => console.warn('[phone] 手機載不進來（其他照常）：' + (e?.message || e)));
+
+  /* 收在手機架上：直立、照架子後仰 tilt、螢幕朝椅子，底邊落在底座上、背面靠著背板。
+   * 數字對著 world.mjs 裡架子的尺寸算：背板底部前緣在架子座標 (0, 0.0068, 0.0016)。 */
+  function park() {
+    if (!obj) return;
+    const stand = scene.getObjectByName('phoneStand');
+    if (!stand) { obj.visible = false; return; }
+    obj.visible = true;
+    const t = PHONE_STAND.tilt;
+    const up = new THREE.Vector3(0, Math.cos(t), Math.sin(t));    // 背板往上的方向
+    const nrm = new THREE.Vector3(0, Math.sin(t), -Math.cos(t));  // 螢幕朝向（朝椅子、微微朝上）
+    stand.add(obj);
+    obj.scale.setScalar(k);
+    obj.rotation.set(t - Math.PI / 2, 0, 0);
+    obj.position.set(0, 0.0068, 0.0016).addScaledVector(nrm, 0.0006).addScaledVector(up, PHONE.height / 2);
+  }
+
+  /* 拿在右手：背面貼掌心，長邊順著手指，螢幕朝掌心那面的外側（-y） */
+  function toHand() {
+    const hand = nbone('rightHand');
+    if (!obj || !hand) return;
+    obj.visible = true;
+    hand.add(obj);
+    const s = hand.getWorldScale(V()).x || 1;
+    obj.scale.setScalar(k / s);
+    obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0)));
+    obj.position.set(-PHONE.grip.fwd / s, -PHONE.grip.palm / s, 0);
+  }
+
+  /* 右手那幾根骨頭「扣掉每幀偏移」之後的樣子 = 姿勢本來的樣子 */
+  function baseOf(name) {
+    const b = nbone(name); if (!b) return null;
+    const a = animApplied()?.get(name) || [0, 0, 0], p = perfApplied()?.get(name) || [0, 0, 0];
+    return [b.rotation.x - a[0] - p[0], b.rotation.y - a[1] - p[1], b.rotation.z - a[2] - p[2]];
+  }
+  function snapshot() {
+    base = {};
+    const A = animApplied();
+    for (const n of HELD_BONES) {
+      const v = baseOf(n); if (!v) continue;
+      base[n] = v;
+      nbone(n).rotation.set(v[0], v[1], v[2]);
+      A?.delete(n);
+    }
+    const hd = nbone('head'); headBase = hd ? hd.rotation.clone() : null;
+  }
+  function grip() {
+    const armSign = armSignOf(), sg = -armSign;
+    ['Index','Middle','Ring','Little'].forEach((F, i) => {
+      const c = PHONE.curl * (0.85 + i * 0.15);
+      nbone('right'+F+'Proximal')?.rotation.set(0, 0, sg * c * 0.55);
+      nbone('right'+F+'Intermediate')?.rotation.set(0, 0, sg * c * 0.75);
+      nbone('right'+F+'Distal')?.rotation.set(0, 0, sg * c * 0.45);
+    });
+    const c = PHONE.thumb;
+    nbone('rightThumbMetacarpal')?.rotation.set(-armSign * 0.30 * (c + 0.3), -0.25, 0);
+    nbone('rightThumbProximal')?.rotation.set(-armSign * 0.20 * (c + 0.3), 0, sg * 0.10);
+    nbone('rightThumbDistal')?.rotation.set(0, 0, sg * 0.25 * c);
+  }
+  function neck(on) {
+    const n = nbone('neck'); if (!n || on === neckOn) return;
+    n.rotation.x += on ? PHONE.neckX : -PHONE.neckX;
+    neckOn = on;
+  }
+  function eyes(on) {
+    const la = getVrm()?.lookAt; if (!la) return;
+    la.yaw = 0; la.pitch = on ? PHONE.eyePitch : 0;
+  }
+
+  /* 每幀（動作層之後、vrm.update 之前）：解右手 IK、把手腕轉到螢幕朝眼睛 */
+  let last = null;
+  function tick() {
+    if (!state.phone || !getVrm()?.humanoid) return;
+    const up = nbone('rightUpperArm'), hand = nbone('rightHand'), head = nbone('head');
+    if (!up || !hand || !head) return;
+    holder.updateMatrixWorld(true);
+    const m = holder.matrixWorld;
+    const L = new THREE.Vector3(1, 0, 0).transformDirection(m);   // 她的左（右手的「往中線」）
+    const U = new THREE.Vector3(0, 1, 0).transformDirection(m);
+    const F = new THREE.Vector3(0, 0, 1).transformDirection(m);
+    const lie = state.poseName === 'lie';
+    const T = lie ? PHONE.targetLie : PHONE.target, P = lie ? PHONE.poleLie : PHONE.pole;
+    const S = wp(up);
+    const pc = S.clone().addScaledVector(L, T.in).addScaledVector(U, T.up).addScaledVector(F, T.fwd);
+    const eye = wp(head).addScaledVector(U, PHONE.eye.up).addScaledVector(F, PHONE.eye.fwd);
+    const toEye = eye.clone().sub(pc).normalize();
+    const top = U.clone().addScaledVector(toEye, -U.dot(toEye)).normalize();   // 手機長邊朝上（扣掉朝眼睛的分量）
+    const X = top.clone().negate(), Y = toEye.clone().negate(), Z = X.clone().cross(Y);
+    const halfT = 0.0103 * k / 2;
+    const wrist = pc.clone().addScaledVector(X, PHONE.grip.fwd).addScaledVector(Y, PHONE.grip.palm + halfT);
+    const pole = V().addScaledVector(L, P[0]).addScaledVector(U, P[1]).addScaledVector(F, P[2]);
+    solveArm('right', wrist, pole);
+    const qw = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    const pq = new THREE.Quaternion(); hand.parent.getWorldQuaternion(pq);
+    hand.quaternion.copy(pq.invert().multiply(qw));
+    hand.updateMatrixWorld(true);
+    last = { pc, eye, wrist, toEye };
+  }
+
+  function setPhone(on) {
+    on = !!on;
+    if (on === !!state.phone) return { ok: true, same: true };
+    if (on) {
+      if (!ready) return { ok: false, reason: 'no_phone', message: '手機還沒準備好' };
+      perfStop();
+      snapshot();
+      state.phone = true;
+      grip(); neck(true); eyes(true); toHand();
+    } else {
+      state.phone = false;
+      if (base) for (const n in base) nbone(n)?.rotation.set(base[n][0], base[n][1], base[n][2]);
+      const A = animApplied(); for (const n of HELD_BONES) A?.delete(n);
+      const hd = nbone('head'); if (hd && headBase) hd.rotation.copy(headBase);
+      neck(false); eyes(false); park();
+      if (state.ik === 'desk') state.ikDirty = true;   // 書桌前：手放回桌面那套 IK 重算一次
+    }
+    return { ok: true };
+  }
+
+  /* applyPose 換姿勢會把骨頭全部歸零；拿著手機時接著重新拿好（新的姿勢就是新的「拿起前」） */
+  function onPose() {
+    neckOn = false;
+    if (!state.phone) return;
+    snapshot(); grip(); neck(true); eyes(true);
+  }
+
+  /* 測試用：量手肘角度、手機離眼睛多遠、螢幕有沒有朝眼睛 */
+  function measure() {
+    const r2 = x => +x.toFixed(3);
+    const up = nbone('rightUpperArm'), lo = nbone('rightLowerArm'), hd = nbone('rightHand');
+    const o = { holding: !!state.phone, pose: state.poseName, ready };
+    if (up && lo && hd) {
+      const S = wp(up), E = wp(lo), H = wp(hd);
+      o.elbowDeg = +(S.clone().sub(E).angleTo(H.clone().sub(E)) * 180 / Math.PI).toFixed(1);
+      if (last) o.wristErr = r2(H.distanceTo(last.wrist));
+    }
+    if (obj) {
+      const p = wp(obj); o.phone = p.toArray().map(r2); o.parent = obj.parent?.name || '';
+      if (last && state.phone) {
+        const n = new THREE.Vector3(0, 1, 0).transformDirection(obj.matrixWorld);
+        const c = p.clone().addScaledVector(n, 0.0103 * k / 2);
+        o.eyeDist = r2(c.distanceTo(last.eye));
+        o.screenToEye = r2(n.dot(last.eye.clone().sub(c).normalize()));
+        o.target = last.pc.toArray().map(r2);
+      }
+    }
+    o.base = {};
+    for (const n of ['rightUpperArm', 'rightLowerArm', 'rightHand', 'rightIndexProximal']) o.base[n] = baseOf(n)?.map(x => +x.toFixed(4));
+    return o;
+  }
+
+  return {
+    tick, onPose,
+    api: { set: setPhone, holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj },
+  };
+}

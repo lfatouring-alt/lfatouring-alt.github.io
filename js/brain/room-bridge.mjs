@@ -286,6 +286,31 @@ export function attachRoom(win, { registry } = {}) {
         return { ok: true, effect: had ? `把${ZH[slot] || slot}摘下来了` : `本来就没穿戴${ZH[slot] || slot}` };
       },
     },
+    {
+      /* 看手機（2026/12/14）：站、走、坐、躺都能拿。拿起來姿勢就固定，要再下一次 put_phone_away 才放下。
+       * 擺手、收回手機架全在 js/room/phone.mjs，這裡只問「要不要拿」。 */
+      name: 'look_phone',
+      description: '拿起手機看（站著、走路、坐著、躺著都可以；會一直看，直到收起來）',
+      intent: '看手機',
+      run: () => {
+        const P = win.__phone;
+        if (!P || !P.ready()) return { ok: false, reason: 'no_phone', by: 'room', message: '手機還沒準備好' };
+        if (P.holding()) return { ok: true, effect: '本來就在看手機' };
+        const r = P.set(true);
+        return r.ok ? { ok: true, effect: '拿起手機在看' } : { ok: false, reason: r.reason || 'no_phone', by: 'room', message: r.message || '拿不起手機' };
+      },
+    },
+    {
+      name: 'put_phone_away',
+      description: '把手機收起來（放回桌上的手機架）',
+      intent: '收起手機',
+      run: () => {
+        const P = win.__phone;
+        if (!P || !P.holding()) return { ok: true, effect: '手上本來就沒拿手機' };
+        P.set(false);
+        return { ok: true, effect: '把手機收回手機架了' };
+      },
+    },
   ];
 
   R.registerAll(defs);
@@ -303,8 +328,10 @@ export function attachRoom(win, { registry } = {}) {
      * 只给"这个后端真的会做"的：没接显示端口时连 set_emotion 都不列，
      * 列了她就会选，选了又做不成，白白多一条失败。 */
     const emo = win.__AVATAR && win.__AVATAR.can && win.__AVATAR.can('emotion') ? ['set_emotion'] : [];
-    if (state.walking) return { names: ['look_at', ...emo], note: '你正在走过去，先走完再说' };
-    const names = ['go_to', 'use_furniture', 'toggle', 'look_at', 'idle_pose', ...emo];
+    // 手機：拿著時只給收起來，沒拿時只給拿起來；走路時也能拿（不碰走位）
+    const ph = win.__phone?.ready?.() ? [win.__phone.holding() ? 'put_phone_away' : 'look_phone'] : [];
+    if (state.walking) return { names: ['look_at', ...emo, ...ph], note: '你正在走过去，先走完再说' };
+    const names = ['go_to', 'use_furniture', 'toggle', 'look_at', 'idle_pose', ...emo, ...ph];
     /* 别人加进来的活动（喝茶/看窗外/伸懒腰）只在没走路时放开。
      * 它们也是普通动作，走同一张表；这里只是把窗口算进去。 */
     if (win.__ACTIVITIES?.names) names.push(...win.__ACTIVITIES.names());

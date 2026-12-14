@@ -35,5 +35,9 @@ export const ROOM = { w: 3.8, d: 3.2, h: 2.05 };
 /* 家具（尺寸照着上面的数推） */
 export const BED   = { x:-1.15, z:-0.55, w:0.85, l:1.55, surf:0.30 };    // 长=身高×1.14，宽要盖住她 0.93 的头发（她真要翻身）
 export const DESK  = { x: 1.555, z:-0.55, w:1.00, d:0.45, top:DESK_TOP, rot: Math.PI/2 };  // 右墙；前沿 x=1.33（她手腕 x1.350，落进去 2cm）
-export const CHAIR = { x: 1.22, z:-0.55, w:0.40, d:0.30, seat:SEAT, back:0.52, rot: -Math.PI/2 }; // 背在 -x，她面朝 +x
+export const CHAIR = { x: 1.0106, z:-0.55, w:0.40, d:0.30, seat:SEAT, back:0.52, rot: -Math.PI/2 }; // 背在 -x，她面朝 +x
+/* 手機架：放在桌子局部座標（桌子 group 內，桌面高度）。
+   桌子 rot=π/2，局部 -x 是她的右手邊、局部 -z 是靠近她的前沿；換算世界座標：worldX=DESK.x+z，worldZ=DESK.z-x
+   tilt 是背板往後仰的角度（弧度），之後手機收起來就斜靠在這裡 */
+export const PHONE_STAND = { x:-0.43, z:-0.16, y:DESK_TOP, tilt: 18*Math.PI/180 };
 export const DOOR  = { x:-0.25, w:0.62, h:1.75 };
