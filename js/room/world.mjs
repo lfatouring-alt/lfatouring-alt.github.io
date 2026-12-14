@@ -27,17 +27,17 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214i';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261214j';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261214i';
+import { createPhone, PHONE } from './phone.mjs?v=20261214j';
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261214i';
+import { createPerf } from './perf.mjs?v=20261214j';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261214i';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261214j';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -279,6 +279,7 @@ function tickDaylight(dt){
 
 /* 可互动物件的引用集中放这里（后面互动内核要用） */
 const REF = {
+  monitorOn: true, monGroup: null, monScreen: null, monLight: null,
   lampOn: true, lampGroup: null, lampLight: null, lampBulb: null,
   pendantOn: true, pendant: null, pendantLight: null, pendantBulb: null,
   curtainOpen: true, curtains: [], curtainGroup: null,
@@ -568,11 +569,19 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.30, 0.018, 0.13, 0.008, M.iron, 0, 0.009, 0, mon);                     // 底座
   rbox(0.026, 0.13, 0.026, 0.008, M.iron, 0, 0.075, 0.01, mon);                 // 立柱
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.372, 0.222),
-    new THREE.MeshBasicMaterial({ color: 0x4a5a68 }));
-  scr.position.set(0, 0.236, 0.015); mon.add(scr);
-  const glow2 = new THREE.PointLight(0x8fb4d8, 0.30, 0.9, 2);
-  glow2.position.set(0, 0.24, 0.10); mon.add(glow2);
+  /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
+     PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261214j');
+  monTex.colorSpace = THREE.SRGBColorSpace;
+  monTex.anisotropy = ANISO;
+  const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.372, 0.222), scrMat);
+  scr.position.set(0, 0.236, 0.0265); mon.add(scr);   // 外框含倒角前後到 ±0.0254，原本 0.015 埋在框裡看不到，移到框前面
+  /* 螢幕的光：聚光燈只往正前方（局部 +z，朝椅子）照，背後不漏光 */
+  const glow2 = new THREE.SpotLight(0x9cc4ee, 2.0, 2.2, 0.85, 0.8, 2);
+  glow2.position.set(0, 0.236, 0.035); mon.add(glow2);
+  glow2.target.position.set(0, 0.236, 1.03); mon.add(glow2.target);
+  REF.monGroup = mon; REF.monScreen = scrMat; REF.monLight = glow2;
   mon.position.set(-0.06, DESK.top, -0.10);
   mon.rotation.y = 0.10 + Math.PI;   // 轉 180 度：原本螢幕朝牆、背面對椅子，改成螢幕朝椅子
   g.add(mon);
@@ -1962,6 +1971,7 @@ function moveByKeys(dt){
 
 /* ---------- 灯光/窗帘的过渡（不做 tween 库，一条插值就够） ---------- */
 const C_ON = new THREE.Color(0xffd9a2), C_OFF = new THREE.Color(0x3a322c);
+const MON_ON = new THREE.Color(0xffffff), MON_OFF = new THREE.Color(0x0b0d10);   // 電腦螢幕開／關的顏色（乘在桌布上）
 function animateInts(dt){
   tickDaylight(dt);
   const k = Math.min(1, dt * 6.5);
@@ -1977,6 +1987,10 @@ function animateInts(dt){
     REF.floorLight.intensity += ((REF.floorOn ? 1.25 : 0) - REF.floorLight.intensity) * k;
     if(REF.floorBulb) REF.floorBulb.material.color.lerp(REF.floorOn ? C_ON : C_OFF, k);
   }
+  if(REF.monLight){
+    REF.monLight.intensity += ((REF.monitorOn ? 2.0 : 0) - REF.monLight.intensity) * k;
+    if(REF.monScreen) REF.monScreen.color.lerp(REF.monitorOn ? MON_ON : MON_OFF, k);
+  }
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
     p.m.position.z += (t - p.m.position.z) * k;
@@ -1988,6 +2002,7 @@ interactable(REF.pendant,     '顶灯', { reach: 1.7, on: true, use: on => REF.p
 interactable(REF.lampGroup,   '台灯', { reach: 1.05, on: true, use: on => REF.lampOn = on });
 interactable(REF.curtainGroup,'窗帘', { reach: 1.5, on: true, use: on => REF.curtainOpen = on });
 interactable(REF.floorGroup,  '落地灯', { reach: 1.15, on: true, use: on => REF.floorOn = on });
+interactable(REF.monGroup,    '电脑屏幕', { reach: 1.2, on: true, use: on => REF.monitorOn = on });
 
 /* 表现层接手：骨头从 nbone 取，姿势从 state 读。 */
 const PERF_API = createPerf({ nbone, state });
