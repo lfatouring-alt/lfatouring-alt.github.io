@@ -27,18 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215d';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215e';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215d';
-import { createWallClock } from './wallclock.mjs?v=20261215d';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215e';
+import { createWallClock } from './wallclock.mjs?v=20261215e';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215d';
+import { createPerf } from './perf.mjs?v=20261215e';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215d';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215e';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -605,7 +605,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261215d');
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261215e');
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
@@ -2169,6 +2169,7 @@ function tick(){
     }
 
     vrm.update?.(dt);
+    window.__hairGuard?.();   // 2026/12/15 e：頭髮彈簧骨炸開時歸位
 
     if(state.ikDirty){
       runIK();
@@ -2262,14 +2263,33 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
   function applyClothes(){
     const v = window.__vrm; if (!v?.scene) return false;
     let found = 0;
+    const baseName = m => String(m?.name || '').replace(/ \(Outline\)$/, '');
     v.scene.traverse(o => {
       if (!o.isMesh || !o.material) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const mats = (Array.isArray(o.material) ? o.material : [o.material]).filter(Boolean);
+      const slots = new Set();
+      let other = false;
       for (const m of mats) {
-        const nm = String(m?.name || '').replace(/ \(Outline\)$/, '');
-        for (const [slot, mn] of Object.entries(SLOT_MAT)) if (nm === mn) { m.visible = worn[slot]; found++; }
+        const hit = Object.entries(SLOT_MAT).find(([, mn]) => mn === baseName(m));
+        if (hit) slots.add(hit[0]); else other = true;
+      }
+      if (!slots.size) return;
+      found += mats.length;
+      /* 2026/12/15 e：這個 VRM 每件衣服本來就是自己一個網格（Body_2 下身、Body_3 鞋、Body_4 上衣），
+       * 整個網格只含那件衣服＋它的描邊材質 → 直接藏整個網格（object.visible），不再靠材質 visible 去略過繪製群組。
+       * 網格裡若混了別的材質（別的模型），才退回逐個材質藏。 */
+      if (slots.size === 1 && !other) {
+        const slot = [...slots][0];
+        o.visible = worn[slot];
+        for (const m of mats) m.visible = true;
+      } else {
+        for (const m of mats) {
+          const hit = Object.entries(SLOT_MAT).find(([, mn]) => mn === baseName(m));
+          if (hit) m.visible = worn[hit[0]];
+        }
       }
     });
+    window.__hairSettle?.();
     return found > 0;
   }
   const ZH = { top: '上衣', bottom: '下身', shoes: '鞋子' };
@@ -2288,6 +2308,42 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
       return off.length ? '脫掉了' + off.join('、') : '衣服都穿著';
     },
   };
+}
+
+/* 2026/12/15 e：頭髮彈簧骨防炸（脫衣服後看到頭髮亂飛、遮臉的那件事）。
+ * 量到的事實：頭髮怎麼晃跟衣服穿不穿無關（同一段路穿著跟脫掉，頭髮每格位置一樣）；
+ * 晃動是走路＋低頭看手機時彈簧骨的正常甩動，直播機器只有約 3 幀/秒，所以甩很久才停。
+ * 這裡加兩層保險：① 穿脫衣服時把彈簧骨歸位（reset）；② 每 4 幀量一次髮梢離頭多遠，
+ * 連續兩次超過 0.6（正常最大約 0.35）或出現非數字，就歸位一次。 */
+{
+  const inv = new THREE.Matrix4(), pv = new THREE.Vector3();
+  let n = 0, strikes = 0, lastReset = 0;
+  function hairSettle(){
+    const m = window.__vrm?.springBoneManager;
+    if (!m?.reset) return false;
+    m.reset();
+    lastReset = performance.now();
+    strikes = 0;
+    return true;
+  }
+  function hairGuard(){
+    if (++n % 4) return;
+    const v = window.__vrm, m = v?.springBoneManager, head = v?.humanoid?.getNormalizedBoneNode?.('head');
+    if (!m || !head || performance.now() - lastReset < 1500) return;
+    head.updateWorldMatrix(true, false);
+    inv.copy(head.matrixWorld).invert();
+    let mx = 0, bad = false;
+    for (const j of m.joints) {
+      if (!/Hair/.test(j.bone.name)) continue;
+      pv.setFromMatrixPosition(j.bone.matrixWorld).applyMatrix4(inv);
+      const d = Math.hypot(pv.x, pv.z);
+      if (!Number.isFinite(d)) { bad = true; break; }
+      if (d > mx) mx = d;
+    }
+    if (bad || mx > 0.6) { if (++strikes >= 2) hairSettle(); } else strikes = 0;
+  }
+  window.__hairSettle = hairSettle;
+  window.__hairGuard = hairGuard;
 }
 
 window.__walk = walkTo;
