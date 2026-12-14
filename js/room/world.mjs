@@ -27,18 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215f';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215g';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215f';
-import { createWallClock } from './wallclock.mjs?v=20261215f';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215g';
+import { createWallClock } from './wallclock.mjs?v=20261215g';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215f';
+import { createPerf } from './perf.mjs?v=20261215g';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215f';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215g';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -602,19 +602,72 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   const mon = new THREE.Group();
   rbox(0.30, 0.018, 0.13, 0.008, M.iron, 0, 0.009, 0, mon);                     // 底座
   rbox(0.026, 0.13, 0.026, 0.008, M.iron, 0, 0.075, 0.01, mon);                 // 立柱
-  rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
+  /* 2026/12/15 g：只放大螢幕面板（16:9，0.54 × 0.304 公尺，原本 0.372 × 0.222），外框壓到最薄（邊框約 6 公釐）；
+   * 底座和立柱完全沒動。外框貼在立柱前後同一個深度（z=0.010），底緣剛好壓在立柱頂（0.14）上，立柱不會戳到螢幕前面。 */
+  const SCR_W = 0.54, SCR_H = 0.3038, BZ = 0.006, FR_BEV = 0.004;
+  const FR_W = SCR_W + 2*BZ, FR_H = SCR_H + 2*BZ, FR_Y = 0.138 + FR_H/2, FR_Z = 0.010;
+  rbox(FR_W - 2*FR_BEV, FR_H, 0.010, FR_BEV, M.iron, 0, FR_Y, FR_Z, mon);       // 外框（含倒角：寬 FR_W、厚約 0.018）
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261215f');
+  /* 2026/12/15 g 螢幕幻燈片：5 張圖（桌布、拍立得、資料夾、加權指數、讀書），每 30 秒換一張、淡入淡出 1.5 秒；
+   * 畫在一張 1024×576 的畫布上當材質。螢幕關掉時暫停（顏色已經壓黑），打開後接著播。
+   * 圖放在 assets/room/monitor/ 固定檔名，manifest.json（no-store 讀）裡每個檔有 v（md5 前 8 碼）當快取突破，
+   * 每次換片時重讀 manifest，有變的才重載。manifest 或圖讀不到就維持第一張桌布。 */
+  const MS = { cv: document.createElement('canvas'), imgs: [], files: [], vers: [], idx: 0, nxt: -1, t: 0, fade: 0, last: 0, dirty: true, ready: false };
+  MS.cv.width = 1024; MS.cv.height = 576;
+  MS.ctx = MS.cv.getContext('2d');
+  const monTex = new THREE.CanvasTexture(MS.cv);
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.372, 0.222), scrMat);
-  scr.position.set(0, 0.236, 0.0265); mon.add(scr);   // 外框含倒角前後到 ±0.0254，原本 0.015 埋在框裡看不到，移到框前面
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), scrMat);
+  scr.position.set(0, FR_Y, FR_Z + 0.0105); mon.add(scr);   // 外框前面約 0.009，螢幕貼在前面 1.5 公釐
+  const MS_DIR = 'assets/room/monitor/', MS_FADE = 1.5, MS_SEC = 30;
+  const msLoad = (i, file, v) => new Promise(res => {
+    const im = new Image();
+    im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
+    im.onerror = () => res(false);
+    im.src = MS_DIR + file + '?v=' + (v || '20261215g');
+  });
+  async function msManifest(){
+    try {
+      const r = await fetch(MS_DIR + 'manifest.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return false;
+      const m = await r.json();
+      if (!Array.isArray(m.slides) || !m.slides.length) return false;
+      MS.files = m.slides.map(x => x.file);
+      await Promise.all(m.slides.map((x, i) => (MS.imgs[i] && MS.vers[i] === x.v) ? 0 : msLoad(i, x.file, x.v)));
+      MS.ready = MS.imgs.filter(Boolean).length > 0;
+      return true;
+    } catch (e) { return false; }
+  }
+  // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215g'; }
+  msManifest();
+  function msDraw(){
+    const c = MS.ctx, a = MS.imgs[MS.idx];
+    if (a) c.drawImage(a, 0, 0, 1024, 576); else { c.fillStyle = '#0b0d10'; c.fillRect(0, 0, 1024, 576); }
+    if (MS.nxt >= 0 && MS.imgs[MS.nxt] && MS.fade > 0) { c.globalAlpha = Math.min(1, MS.fade); c.drawImage(MS.imgs[MS.nxt], 0, 0, 1024, 576); c.globalAlpha = 1; }
+    monTex.needsUpdate = true; MS.dirty = false;
+  }
+  REF.monShow = { state: MS, tick(){
+    const now = performance.now(), dt = MS.last ? Math.min(1, (now - MS.last) / 1000) : 0; MS.last = now;
+    const n = MS.imgs.length;
+    if (REF.monitorOn && n > 1) {
+      if (MS.nxt < 0) {
+        MS.t += dt;
+        if (MS.t >= MS_SEC) { const f = MS.imgs.findIndex((x, k) => k > MS.idx && x); MS.nxt = f >= 0 ? f : MS.imgs.findIndex(Boolean); MS.fade = 0; MS.t = 0; msManifest(); }
+      } else {
+        MS.fade += dt / MS_FADE; MS.dirty = true;
+        if (MS.fade >= 1) { MS.idx = MS.nxt; MS.nxt = -1; MS.fade = 0; }
+      }
+    }
+    if (MS.dirty) msDraw();
+  }, next(){ if (MS.imgs.length > 1) MS.t = MS_SEC; } };
   /* 螢幕的光：聚光燈只往正前方（局部 +z，朝椅子）照，背後不漏光 */
   const glow2 = new THREE.SpotLight(0x9cc4ee, 2.0, 2.2, 0.85, 0.8, 2);
-  glow2.position.set(0, 0.236, 0.035); mon.add(glow2);
-  glow2.target.position.set(0, 0.236, 1.03); mon.add(glow2.target);
+  glow2.position.set(0, FR_Y, 0.035); mon.add(glow2);
+  glow2.target.position.set(0, FR_Y, 1.03); mon.add(glow2.target);
   REF.monGroup = mon; REF.monScreen = scrMat; REF.monLight = glow2;
   mon.position.set(-0.06, DESK.top, -0.10);
   mon.rotation.y = 0.10 + Math.PI;   // 轉 180 度：原本螢幕朝牆、背面對椅子，改成螢幕朝椅子
@@ -2035,6 +2088,7 @@ function animateInts(dt){
     REF.floorLight.intensity += ((REF.floorOn ? 1.25 : 0) - REF.floorLight.intensity) * k;
     if(REF.floorBulb) REF.floorBulb.material.color.lerp(REF.floorOn ? C_ON : C_OFF, k);
   }
+  REF.monShow?.tick();   // 2026/12/15 g 螢幕幻燈片
   if(REF.monLight){
     REF.monLight.intensity += ((REF.monitorOn ? 2.0 : 0) - REF.monLight.intensity) * k;
     if(REF.monScreen) REF.monScreen.color.lerp(REF.monitorOn ? MON_ON : MON_OFF, k);
