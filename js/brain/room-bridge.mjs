@@ -95,14 +95,115 @@ export function attachRoom(win, { registry } = {}) {
 
   const distTo = e => Math.hypot(e.spot.x - state.pos.x, e.spot.z - state.pos.z);
 
+
+  /* ================= 2026/12/15 座標走路、座標轉向、where_am_i（加融同意） =================
+   * 座標：公尺，房間座標。x 往畫面右邊（+x 是書桌那邊），z 往鏡頭（+z 靠近鏡頭、前面），-z 是後牆。
+   * 面向 facing：0° = 面向鏡頭（+z）；從上面看順時針為正：+90° 面向 +x（畫面右邊）、
+   *   ±180° 背對鏡頭（-z）、-90° 面向 -x（畫面左邊）。
+   * 走路：沿用 walkTo（直線走、一般走路動畫、不瞬移）。原本的 go_to 也沒有避障，所以座標走路也是直線；
+   *   只保證「終點」不會在家具裡：在家具裡就挪到最近的家具外，並在回覆裡說清楚。 */
+  const NAV = win.__NAV || null;
+  const num = v => (typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN));
+  const f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const deg = r => { let d = r * 180 / Math.PI; d = ((d + 180) % 360 + 360) % 360 - 180; return d; };
+  function facingWord(d){
+    const a = Math.abs(d);
+    const side = d > 0 ? '畫面右邊' : '畫面左邊';
+    if (a <= 22.5) return '面向鏡頭';
+    if (a <= 67.5) return '斜斜面向鏡頭、身體轉向' + side;
+    if (a <= 112.5) return '側身，面向' + side;
+    if (a <= 157.5) return '背對鏡頭四分之三，身體轉向' + side;
+    return '背對鏡頭';
+  }
+  const faceDesc = () => { const d = deg(state.facing); return { d, word: facingWord(d) }; };
+
+  async function goToPoint(args, signal){
+    if (!NAV) return { ok: false, reason: 'unsupported', message: '這頁沒有座標資料' };
+    let x, z, label = '';
+    if (args.spot !== undefined) {
+      const sp = NAV.spots[String(args.spot)];
+      if (!sp) return { ok: false, reason: 'no_such_spot', message: '沒有這個地點。可以用：' + Object.values(NAV.spots).map(s => s.name).join('、') };
+      x = sp.x; z = sp.z; label = sp.name;
+    } else {
+      x = num(args.x); z = num(args.z);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'bad_arg', message: 'x 和 z 要是數字（公尺）' };
+    }
+    x = Math.round(x * 100) / 100; z = Math.round(z * 100) / 100;
+    const notes = [];
+    const cx = Math.min(NAV.bounds.x1, Math.max(NAV.bounds.x0, x)), cz = Math.min(NAV.bounds.z1, Math.max(NAV.bounds.z0, z));
+    if (cx !== x || cz !== z) notes.push('原本的點在可走範圍外，改到邊界');
+    const adj = NAV.adjust(cx, cz);
+    if (adj.moved) notes.push('原本的點在' + adj.hit + '裡面，改站到' + adj.hit + '旁邊');
+    if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie') { applyPose('stand'); notes.push('先站起來'); }
+    const from = [state.pos.x, state.pos.z];
+    const dist = Math.hypot(adj.x - state.pos.x, adj.z - state.pos.z);
+    if (dist >= 0.015) {
+      walkTo(adj.x, adj.z);
+      await await_(() => !state.walking, 19000, signal);   // 無頭測試畫面很慢（每格最多算 0.05 秒），走遠一點會超過 8 秒
+    }
+    const fd = faceDesc();
+    return { ok: true, effect: '從 (' + f2(from[0]) + ', ' + f2(from[1]) + ') 走到' + (label ? label : '') + ' (' + f2(state.pos.x) + ', ' + f2(state.pos.z) + ')'
+      + (notes.length ? '；' + notes.join('；') : '') + '；現在' + fd.word + '（' + Math.round(fd.d) + '°）' };
+  }
+
+  function lookPoint(args){
+    let want, what;
+    if (args.facing_deg !== undefined) {
+      const d = num(args.facing_deg);
+      if (!Number.isFinite(d)) return { ok: false, reason: 'bad_arg', message: 'facing_deg 要是數字（度）' };
+      want = d * Math.PI / 180; what = '';
+    } else {
+      const x = num(args.x), z = num(args.z);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'bad_arg', message: 'x 和 z 要是數字（公尺）' };
+      if (Math.hypot(x - state.pos.x, z - state.pos.z) < 0.02) return { ok: false, reason: 'bad_arg', message: '那個點就在腳下，轉不了' };
+      want = Math.atan2(x - state.pos.x, z - state.pos.z); what = '朝 (' + f2(x) + ', ' + f2(z) + ') ';
+    }
+    state.faceWant = want;
+    win.__poke?.();
+    const d = deg(want);
+    return { ok: true, effect: '轉身' + what + '，面向 ' + Math.round(d) + '°：' + facingWord(d) };
+  }
+
+  const POSE_ZH_NAV = { stand: '站著', walking: '走路中', sit: '坐在椅子上', desk: '坐在桌前', lie: '躺在床上' };
+  function whereAmI(){
+    if (!NAV) return { ok: false, reason: 'unsupported' };
+    const px = state.pos.x, pz = state.pos.z, fd = faceDesc();
+    const cam = NAV.camera;
+    const lines = [];
+    lines.push('我在 (' + f2(px) + ', ' + f2(pz) + ')，' + (POSE_ZH_NAV[state.poseName] || state.poseName)
+      + '，面向 ' + Math.round(fd.d) + '°（' + fd.word + '）'
+      + (win.__phone?.holding?.() ? '，手上拿著手機' : '，沒拿手機')
+      + (win.__CLOTHES ? '，' + win.__CLOTHES.describe() : ''));
+    lines.push('座標：x 往畫面右邊、z 往鏡頭；面向 0° 面向鏡頭，+90° 面向畫面右邊，±180° 背對鏡頭，-90° 面向畫面左邊。');
+    lines.push('離預設鏡頭 ' + f2(Math.hypot(cam.x - px, cam.z - pz)) + ' 公尺（鏡頭在 (' + f2(cam.x) + ', ' + f2(cam.z) + ')）。');
+    for (const it of NAV.items()) {
+      const dx = it.x - px, dz = it.z - pz, d = Math.hypot(dx, dz);
+      const parts = [];
+      if (Math.abs(dx) >= 0.05) parts.push((dx > 0 ? '畫面右邊 ' : '畫面左邊 ') + f2(Math.abs(dx)) + ' 公尺');
+      if (Math.abs(dz) >= 0.05) parts.push((dz > 0 ? '靠近鏡頭那邊 ' : '遠離鏡頭那邊 ') + f2(Math.abs(dz)) + ' 公尺');
+      lines.push(it.name + '：在 (' + f2(it.x) + ', ' + f2(it.z) + ')，離我 ' + f2(d) + ' 公尺' + (parts.length ? '，' + parts.join('、') : '，就在我這裡'));
+    }
+    // 腳下是什麼
+    const rug = NAV.rug;
+    lines.push(Math.hypot(px - rug.x, pz - rug.z) <= rug.r ? '腳下是地毯。' : '腳下是地板（不在地毯上）。');
+    lines.push('地點：' + Object.values(NAV.spots).map(s => s.name + ' (' + f2(s.x) + ', ' + f2(s.z) + ')').join('、'));
+    return { ok: true, effect: lines.join('\n') };
+  }
+
   /* ---- 六个动作。参数里没有一个是"怎么动"，全是"对谁、做什么" ---- */
   const defs = [
     {
       name: 'go_to',
       description: '走到某件家具旁边',
       intent: '走过去',
-      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'] } },
-      run: async (w, { target }, { signal } = {}) => {
+      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'], required: false } },
+      run: async (w, args, { signal } = {}) => {
+        const { target } = args;
+        /* 2026/12/15 座標走路：go_to {x, z} 或 {spot} */
+        if (!target && (args.x !== undefined || args.z !== undefined || args.spot !== undefined)) {
+          return goToPoint(args, signal);
+        }
+        if (!target) return { ok: false, reason: 'missing_arg', message: 'go_to 要給 target（家具）或 x、z（公尺）' };
         const e = byId(target);
         if (!e) return { ok: false, reason: 'no_such_thing' };
         // 开关类（灯/窗帘）没有"站位"，但也不等于"已经到了"：
@@ -206,14 +307,24 @@ export function attachRoom(win, { registry } = {}) {
       name: 'look_at',
       description: '转头看某个方向或某件东西（身体不动）',
       intent: '看一眼',
-      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'] } },
-      run: (w, { target }) => {
+      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'], required: false } },
+      run: (w, args) => {
+        const { target } = args;
+        /* 2026/12/15 座標轉向：look_at {x, z} 或 {facing_deg} */
+        if (!target && (args.x !== undefined || args.z !== undefined || args.facing_deg !== undefined)) return lookPoint(args);
+        if (!target) return { ok: false, reason: 'missing_arg', message: 'look_at 要給 target、x 和 z、或 facing_deg' };
         const e = byId(target);
         if (!e) return { ok: false, reason: 'no_such_thing' };
         const p = e.at || e.spot;
         state.faceWant = Math.atan2(p.x - state.pos.x, p.z - state.pos.z);
         return { ok: true, effect: '看过去了' };
       },
+    },
+    {
+      name: 'where_am_i',
+      description: '看看自己在哪裡：座標、面向、姿勢、有沒有拿手機、和家具與鏡頭的相對位置（只讀，不動）',
+      intent: '確認自己的位置',
+      run: () => whereAmI(),
     },
     {
       name: 'idle_pose',

@@ -19,11 +19,11 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND } from './spec.mjs?v=20261215c';
+import { PHONE_STAND } from './spec.mjs?v=20261215d';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
-  height: 0.095,                 // 世界高度（公尺）。原檔長 0.1476 → 縮放約 0.644
+  height: 0.143,                 // 世界高度（公尺）。原檔長 0.1476 → 縮放約 0.969。2026/12/15 從 0.095 放大 1.5 倍（加融：可以比手掌大一些）
   /* 手機中心相對右肩，世界公尺，身體座標：in = 往身體中線、up = 往頭頂、fwd = 往前（躺著時是往天花板）。
    * 站／走／坐：手肘彎 90 度多一點、手機在胸前、不貼臉。躺著：手舉在胸口上方。 */
   target:    { in: 0.05, up: -0.085, fwd: 0.26 },
@@ -69,7 +69,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261215c', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261215d', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;

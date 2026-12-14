@@ -134,8 +134,11 @@ export function createRegistry({ now = () => Date.now(), strictNames = false } =
     if (!d) return { ok: false, reason: 'no_such_action', by: 'her' };
     if (!isPlain(args)) return { ok: false, reason: 'bad_args', by: 'her', message: 'args 必须是对象' };
 
+    /* 2026/12/15 座標動作（加融同意）：go_to／look_at 可以帶 x、z、facing_deg，where_am_i 只讀。
+     * 其他動作照舊不准帶座標。 */
+    const GEO_OK = name === 'go_to' || name === 'look_at';
     for (const k of Object.keys(args)) {
-      if (GEOMETRY_KEYS.has(k.toLowerCase())) {
+      if (!GEO_OK && GEOMETRY_KEYS.has(k.toLowerCase())) {
         return {
           ok: false, reason: 'geometry_not_allowed', field: k, by: 'her',
           message: `不要给坐标/距离/速度（${k}）。只说做什么，怎么走过去由屋子算。`,

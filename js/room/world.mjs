@@ -27,18 +27,18 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215c';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215d';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215c';
-import { createWallClock } from './wallclock.mjs?v=20261215c';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215d';
+import { createWallClock } from './wallclock.mjs?v=20261215d';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215c';
+import { createPerf } from './perf.mjs?v=20261215d';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215c';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215d';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -605,7 +605,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   rbox(0.40, 0.25, 0.026, 0.014, M.iron, 0, 0.235, 0, mon);                     // 外框
   /* 2026/12/14 螢幕桌布：加融選的復古開機畫面（藍天白雲 + Windows 2026）。
      PlaneGeometry 正面朝局部 +z，mon 轉了 180 度後 +z 朝椅子，從椅子那邊看 UV 左右不翻，字不會鏡像。 */
-  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261215c');
+  const monTex = new THREE.TextureLoader().load('assets/room/monitor-wallpaper.jpg?v=20261215d');
   monTex.colorSpace = THREE.SRGBColorSpace;
   monTex.anisotropy = ANISO;
   const scrMat = new THREE.MeshBasicMaterial({ map: monTex, color: 0xffffff });
@@ -646,11 +646,11 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
 
   // 手機架：她右手邊、靠近她的桌角，用黑鐵色跟桌腿、顯示器一致；底座 + 後仰背板 + 前擋邊
   const stand = new THREE.Group(); stand.name = 'phoneStand';
-  rbox(0.065, 0.006, 0.060, 0.002, M.iron, 0, 0.003, 0, stand);                    // 底座 6.5×6 公分
-  const backP = rbox(0.056, 0.070, 0.005, 0.002, M.iron, 0, 0, 0, stand);          // 背板，高 7 公分
+  rbox(0.090, 0.006, 0.078, 0.002, M.iron, 0, 0.003, 0.004, stand);                // 底座；2026/12/15 手機放大 1.5 倍，底座跟著加大到 9×7.8 公分
+  const backP = rbox(0.078, 0.098, 0.005, 0.002, M.iron, 0, 0, 0, stand);          // 背板；2026/12/15 加大到 7.8×9.8 公分
   backP.rotation.x = PHONE_STAND.tilt;                                              // 往後仰 18 度
-  backP.position.set(0, 0.006 + 0.035*Math.cos(PHONE_STAND.tilt), 0.004 + 0.035*Math.sin(PHONE_STAND.tilt));
-  rbox(0.056, 0.012, 0.006, 0.002, M.iron, 0, 0.012, -0.021, stand);              // 前擋邊，高 1.2 公分，和背板之間留約 1.5 公分放手機
+  backP.position.set(0, 0.006 + 0.049*Math.cos(PHONE_STAND.tilt), 0.004 + 0.049*Math.sin(PHONE_STAND.tilt));
+  rbox(0.078, 0.012, 0.006, 0.002, M.iron, 0, 0.012, -0.021, stand);              // 前擋邊，高 1.2 公分，和背板之間留約 1.5 公分放手機
   stand.position.set(PHONE_STAND.x, PHONE_STAND.y, PHONE_STAND.z);
   g.add(stand);
 
@@ -1282,6 +1282,7 @@ function loadChar(desc){
     /* 骨头这时候才真有了，动作层只能在这之后接。 */
     mountAnim();
     window.__vrm = v; window.__CHAR = CHAR;
+    window.__CLOTHES?.apply();   // 2026/12/15 模型載好後套用衣服狀態（快照可能比模型早到）
     READY.mark('char', { name: CHAR.name, ok: !!CHAR.body?.ok });
   }, xhr => {
     const el = document.getElementById('ld');
@@ -2251,7 +2252,102 @@ window.__keys = keys;
 window.__STYLE = () => STYLE;
 window.__setStyle = k => { STYLE = k; styleChar(vrm); };
 window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/action，几何只在这一侧
+
+/* 2026/12/15 脫衣服／穿衣服（加融同意）：liora.vrm 的衣服是 Body 網格裡分開的材質
+ * Tops_01_CLOTH、Bottoms_01_CLOTH、Shoes_01_CLOTH（內衣畫在 Body_00_SKIN 貼圖上）。
+ * 把那幾個材質（含 MToon 產生的描邊材質「… (Outline)」）的 visible 關掉就等於脫掉；裡面的身體本來就有畫。 */
+{
+  const SLOT_MAT = { top: 'Tops_01_CLOTH', bottom: 'Bottoms_01_CLOTH', shoes: 'Shoes_01_CLOTH' };
+  const worn = { top: true, bottom: true, shoes: true };
+  function applyClothes(){
+    const v = window.__vrm; if (!v?.scene) return false;
+    let found = 0;
+    v.scene.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        const nm = String(m?.name || '').replace(/ \(Outline\)$/, '');
+        for (const [slot, mn] of Object.entries(SLOT_MAT)) if (nm === mn) { m.visible = worn[slot]; found++; }
+      }
+    });
+    return found > 0;
+  }
+  const ZH = { top: '上衣', bottom: '下身', shoes: '鞋子' };
+  window.__CLOTHES = {
+    set(slot, on){
+      const slots = slot === 'all' ? Object.keys(SLOT_MAT) : [slot];
+      if (!slots.every(s => s in SLOT_MAT)) return { ok: false, message: 'slot 只能是 top、bottom、shoes 或 all' };
+      slots.forEach(s => worn[s] = !!on);
+      const ok = applyClothes();
+      return { ok, worn: { ...worn } };
+    },
+    state: () => ({ ...worn }),
+    apply: applyClothes,
+    describe(){
+      const off = Object.keys(SLOT_MAT).filter(s => !worn[s]).map(s => ZH[s]);
+      return off.length ? '脫掉了' + off.join('、') : '衣服都穿著';
+    },
+  };
+}
+
 window.__walk = walkTo;
+
+/* 2026/12/15 座標資料（加融同意）：給 room-bridge 的座標走路、座標轉向、where_am_i 用。
+ * 座標公尺：x 往畫面右邊、z 往鏡頭。可走範圍跟 walkTo 的夾限一樣。 */
+{
+  const WZ = -ROOM.d / 2 + 0.33 / 2 + 0.03;          // 衣櫃中心 z（跟建衣櫃時一樣）
+  const BLOCK = [
+    { name: '床',   x0: BED.x - BED.w / 2, x1: BED.x + BED.w / 2, z0: BED.z - BED.l / 2, z1: BED.z + BED.l / 2 },
+    { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
+    { name: '椅子', x0: CHAIR.x - 0.23, x1: CHAIR.x + 0.23, z0: CHAIR.z - 0.23, z1: CHAIR.z + 0.23 },
+    { name: '衣櫃', x0: 0.95 - 0.35, x1: 0.95 + 0.35, z0: WZ - 0.18, z1: WZ + 0.18 },
+    { name: '落地燈', x0: -1.62 - 0.17, x1: -1.62 + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
+  ];
+  const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
+  const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+  const bounds = { x0: -ROOM.w / 2 + 0.35, x1: ROOM.w / 2 - 0.35, z0: -ROOM.d / 2 + 0.30, z1: ROOM.d / 2 - 0.15 };
+  function adjust(x, z){
+    const hit = BLOCK.find(b => inside(b, x, z, MARGIN));
+    if (!hit) return { x, z, moved: false };
+    // 從原點往外一圈圈找最近的可站點（每 2 公分一圈、每圈 48 個方向）
+    for (let r = 0.02; r < 2.5; r += 0.02) {
+      let best = null;
+      for (let i = 0; i < 48; i++) {
+        const a = i / 48 * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+        if (cx < bounds.x0 || cx > bounds.x1 || cz < bounds.z0 || cz > bounds.z1) continue;
+        if (BLOCK.some(b => inside(b, cx, cz, MARGIN))) continue;
+        best = { x: +cx.toFixed(2), z: +cz.toFixed(2) }; break;
+      }
+      if (best) return { ...best, moved: true, hit: hit.name };
+    }
+    return { x, z, moved: false };
+  }
+  const lampAt = REF.lampGroup ? REF.lampGroup.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(DESK.x, 0, DESK.z);
+  window.__NAV = {
+    bounds, adjust, blocks: BLOCK,
+    rug: { x: 0.02, z: 0.55, r: 0.80 },
+    camera: { x: CAM_HOME.p[0], y: CAM_HOME.p[1], z: CAM_HOME.p[2] },
+    spots: {
+      '地毯前面': { name: '地毯前面', x: 0.02, z: 1.22 },
+      '地毯中間': { name: '地毯中間', x: 0.02, z: 0.55 },
+      '房間中間': { name: '房間中間', x: 0.00, z: 0.00 },
+      '床邊':     { name: '床邊', x: BED.x, z: BED.z + BED.l / 2 + 0.34 },
+      '衣櫃前':   { name: '衣櫃前', x: 0.95, z: WZ + 0.18 + 0.42 },
+      '椅子旁':   { name: '椅子旁', x: CHAIR.x + 0.34, z: CHAIR.z },
+    },
+    items: () => ([
+      { name: '床', x: BED.x, z: BED.z },
+      { name: '書桌', x: DESK.x, z: DESK.z },
+      { name: '椅子', x: CHAIR.x, z: CHAIR.z },
+      { name: '衣櫃', x: 0.95, z: WZ },
+      { name: '落地燈', x: -1.62, z: 0.86 },
+      { name: '地毯中心', x: 0.02, z: 0.55 },
+      { name: '門（後牆）', x: DOOR.x, z: -ROOM.d / 2 },
+      { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
+    ]),
+  };
+}
+
 /* 动作层：调试和探针用。返回现在用的是哪一版、相位到哪儿了——
  * "腿有没有动"这件事不该只靠眼睛看截图。 */
 window.__ANIM = () => (ANIM ? { id: ANIM.id, label: ANIM.label, clips: ANIM.clips, ...(ANIM.state() || {}) } : null);
