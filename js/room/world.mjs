@@ -28,19 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215z';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215za';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215z';
-import { createOutsideView } from './outside.mjs?v=20261215z';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215z';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215za';
+import { createOutsideView } from './outside.mjs?v=20261215za';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215za';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215z';
+import { createPerf } from './perf.mjs?v=20261215za';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215za';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215z';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215za';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -547,7 +548,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215z' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215za' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -1025,7 +1026,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215z');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215za');
   });
   async function msManifest(){
     try {
@@ -1040,7 +1041,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215z'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215za'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1816,6 +1817,8 @@ function loadChar(desc){
       vrm = v;
       VRMUtils.removeUnnecessaryTriangles?.(v.scene);
       VRMUtils.combineSkeletons(v.scene);
+      try { fixBody(v, THREE); } catch (e) { console.warn('fixBody', e); }   // 2026/12/15 za 補耳後兩個小洞
+      window.__colliderTune = (on = true) => tuneColliders(v, on); setTimeout(() => { try { window.__colliderTuneLog = tuneColliders(v, true); } catch (e) { console.warn('tuneColliders', e); } }, 1500);   // 2026/12/15 za 頭髮碰撞體貼身
       v.scene.traverse(o => { o.frustumCulled = false; });
       if(v.meta?.metaVersion === '0') v.scene.rotation.y = Math.PI;
       holder.add(v.scene);
@@ -3038,12 +3041,21 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
 
 /* 2026/12/15 脫衣服／穿衣服（加融同意）：liora.vrm 的衣服是 Body 網格裡分開的材質
  * Tops_01_CLOTH、Bottoms_01_CLOTH、Shoes_01_CLOTH（內衣畫在 Body_00_SKIN 貼圖上）。
- * 把那幾個材質（含 MToon 產生的描邊材質「… (Outline)」）的 visible 關掉就等於脫掉；裡面的身體本來就有畫。 */
+ * 把那幾個材質（含 MToon 產生的描邊材質「… (Outline)」）的 visible 關掉就等於脫掉；裡面的身體本來就有畫。
+ * 2026/12/15 za：多一套「制服」（uniform.mjs）。outfit = 'default'（原本的 T 恤短褲）| 'uniform'（制服）。
+ * 每一件都能單獨穿脫：top（上衣／襯衫）、bow（蝴蝶結，只有制服有）、bottom（下身：短褲／百褶裙）、
+ * stockings（過膝襪，只有制服有）、shoes（鞋子，兩套共用模型原本那雙）。穿制服時原本的 T 恤和短褲整個藏起來。 */
 {
   const SLOT_MAT = { top: 'Tops_01_CLOTH', bottom: 'Bottoms_01_CLOTH', shoes: 'Shoes_01_CLOTH' };
-  const worn = { top: true, bottom: true, shoes: true };
+  const SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
+  const worn = { top: true, bow: true, bottom: true, stockings: true, shoes: true };
+  let outfit = 'default';
+  const UNI = createUniform({ THREE, ver: '20261215za' });
   function applyClothes(){
     const v = window.__vrm; if (!v?.scene) return false;
+    const uni = outfit === 'uniform' && UNI.ready(v);
+    if (outfit === 'uniform' && !uni) UNI.load(v).then(ok => { if (ok) applyClothes(); });
+    const vis = slot => slot === 'shoes' ? worn.shoes : (uni ? false : worn[slot]);
     let found = 0;
     const baseName = m => String(m?.name || '').replace(/ \(Outline\)$/, '');
     v.scene.traverse(o => {
@@ -3062,32 +3074,49 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
        * 網格裡若混了別的材質（別的模型），才退回逐個材質藏。 */
       if (slots.size === 1 && !other) {
         const slot = [...slots][0];
-        o.visible = worn[slot];
+        o.visible = vis(slot);
         for (const m of mats) m.visible = true;
       } else {
         for (const m of mats) {
           const hit = Object.entries(SLOT_MAT).find(([, mn]) => mn === baseName(m));
-          if (hit) m.visible = worn[hit[0]];
+          if (hit) m.visible = vis(hit[0]);
         }
       }
     });
+    UNI.show(v, uni, worn);
     window.__hairSettle?.();
     return found > 0;
   }
-  const ZH = { top: '上衣', bottom: '下身', shoes: '鞋子' };
+  /* 躺著的時候把裙擺彈簧骨壓穩；半秒看一次姿勢就夠（只在變的時候改設定） */
+  setInterval(() => {
+    const v = window.__vrm; if (!v || !UNI.ready(v)) return;
+    UNI.setLie(v, outfit === 'uniform' && window.__state?.poseName === 'lie');
+  }, 500);
+  const ZH = { top: '上衣', bow: '蝴蝶結', bottom: '下身', stockings: '絲襪', shoes: '鞋子' };
+  const OUTFITS = { default: '原本的T恤短褲', uniform: '制服' };
   window.__CLOTHES = {
     set(slot, on){
-      const slots = slot === 'all' ? Object.keys(SLOT_MAT) : [slot];
-      if (!slots.every(s => s in SLOT_MAT)) return { ok: false, message: 'slot 只能是 top、bottom、shoes 或 all' };
+      const slots = slot === 'all' ? SLOTS : [slot];
+      if (!slots.every(s => SLOTS.includes(s))) return { ok: false, message: 'slot 只能是 top、bow、bottom、stockings、shoes 或 all' };
       slots.forEach(s => worn[s] = !!on);
       const ok = applyClothes();
-      return { ok, worn: { ...worn } };
+      return { ok, worn: { ...worn }, outfit };
     },
+    /* 換整套：'default' | 'uniform'。換套不改各件穿脫的狀態。制服第一次要下載（約 0.8 MB），好了自己套上。 */
+    setOutfit(name){
+      if (!(name in OUTFITS)) return { ok: false, message: 'outfit 只能是 default 或 uniform' };
+      outfit = name;
+      const ok = applyClothes();
+      return { ok, outfit, loading: name === 'uniform' && !UNI.ready(window.__vrm) };
+    },
+    outfit: () => outfit,
     state: () => ({ ...worn }),
     apply: applyClothes,
+    uniform: UNI,
     describe(){
-      const off = Object.keys(SLOT_MAT).filter(s => !worn[s]).map(s => ZH[s]);
-      return off.length ? '脫掉了' + off.join('、') : '衣服都穿著';
+      const has = outfit === 'uniform' ? SLOTS : ['top', 'bottom', 'shoes'];
+      const off = has.filter(s => !worn[s]).map(s => ZH[s]);
+      return '穿' + OUTFITS[outfit] + (off.length ? '，脫掉了' + off.join('、') : '');
     },
   };
 }
