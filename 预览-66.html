@@ -50,10 +50,11 @@
   #cambar{position:fixed;right:14px;bottom:22px;display:flex;gap:5px;z-index:9;
     background:rgba(28,20,14,.80);padding:6px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    opacity:.30;transition:opacity .35s ease;touch-action:none;-webkit-user-select:none;user-select:none}
+    opacity:.30;transition:opacity .35s ease;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   #cambar:hover,#cambar.act{opacity:1}
   #cambar button{background:transparent;border:0;color:#e4d6c6;font:12px/1 inherit;padding:6px 9px;min-width:28px;
-    border-radius:7px;cursor:pointer;touch-action:none}
+    border-radius:7px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:inherit}
+  canvas{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   #cambar button:hover,#cambar button.hold{background:rgba(255,255,255,.08);color:#fff}
   body.hero #cambar{opacity:0;pointer-events:none}
   @media (max-width: 720px), (max-height: 520px){
@@ -218,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215zb';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215zc';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -232,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261215zb';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215zb';
+import { createRegistry } from './js/brain/actions.mjs?v=20261215zc';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215zc';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -250,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215zb';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayResult } from './js/relay.mjs?v=20261215zc';   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
