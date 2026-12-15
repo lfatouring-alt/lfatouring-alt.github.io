@@ -84,10 +84,12 @@ void main(){
   vec3 camToP = vW - cameraPosition;
   vec3 d = normalize(camToP);
   // 只畫「視線穿過窗洞」的地方
+  /* 2026/12/15 x：陽台沒有牆以後，從窗洞看出去穿過陽台前後兩端會看到板子沒畫的地方（露縫）。
+   * 視線往窗外（−x）就整片畫；視線往屋內（從陽台往屋裡看）才照舊只畫穿過窗洞的地方，免得風景蓋到房間。 */
   float t = (uWinX - cameraPosition.x) / camToP.x;
-  if(t <= 0.0) discard;
   vec3 hit = cameraPosition + camToP * t;
-  if(hit.z < uWin.x || hit.z > uWin.y || hit.y < uWin.z || hit.y > uWin.w) discard;
+  bool throughWin = t > 0.0 && hit.z >= uWin.x && hit.z <= uWin.y && hit.y >= uWin.z && hit.y <= uWin.w;
+  if(d.x >= -0.0001 && !throughWin) discard;
 
   float fwd;
   vec2 uv = proj(d, fwd);
