@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215ze';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zf';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215ze';
-import { createOutsideView } from './outside.mjs?v=20261215ze';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215ze';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215zf';
+import { createOutsideView } from './outside.mjs?v=20261215zf';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215zf';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215ze';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215ze';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261215zf';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zf';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215ze';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215zf';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -254,6 +254,7 @@ sun.shadow.camera.left = -4;  sun.shadow.camera.right = 4;
 sun.shadow.camera.top = 4;    sun.shadow.camera.bottom = -4;
 sun.shadow.bias = -0.0008;    sun.shadow.normalBias = 0.018;
 sun.shadow.radius = 2.5;
+sun.shadow.camera.layers.enable(1);   // 2026/12/15 zf：第 1 層是牆的「只投影替身」，淡出的牆也要擋光
 scene.add(sun, sun.target);
 
 const fill = new THREE.DirectionalLight(0xb9cde4, 0.62);   // 补冷色，不然暖光会糊成一片
@@ -424,10 +425,24 @@ FW.z0 = FW.z - FW.w/2; FW.z1 = FW.z + FW.w/2;
 FW.h = FW.top - FW.bottom; FW.yc = (FW.top + FW.bottom)/2;
 
 /* 后墙：门洞里塞一扇门板，门缝透光 */
+/* 2026/12/15 zf：右牆、後牆在鏡頭到牆外時會淡出，完全隱藏時 visible=false，陰影那一遍也會跳過它，光就會穿進來。
+ * 每塊牆另外放一個「只投影、不畫出來」的替身：同一個幾何、同一個位置，放在第 1 層；主鏡頭只看第 0 層（看不到替身），
+ * 太陽的陰影鏡頭多開第 1 層。所以淡出只影響看不看得到，不影響擋光。 */
+const wallShadowProxies = [];
+function wallShadowProxy(m){
+  const p = new THREE.Mesh(m.geometry, m.material);
+  p.position.copy(m.position); p.rotation.copy(m.rotation); p.scale.copy(m.scale);
+  p.castShadow = true; p.receiveShadow = false;
+  p.layers.set(1);
+  p.name = 'wallShadowProxy';
+  scene.add(p); wallShadowProxies.push(p);
+}
 function wallBox(w, h, d, x, y, z, mat){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
-  m.receiveShadow = true;          // 墙不投影，只吃影
+  m.receiveShadow = true;
+  m.castShadow = true;             // 2026/12/15 zf：加融 20:37 牆要有實體、擋住陽光（原本「墙不投影」，陽光直接穿牆）
+  wallShadowProxy(m);              // 2026/12/15 zf：牆淡出／隱藏時也照樣擋光（見下面）
   m.userData.wallSide = x < -ROOM.w/2 + 0.001 ? 'L' : (x > ROOM.w/2 - 0.001 ? 'R' : 'B');   // 2026/12/15 zd：牆上鏡頭在牆外時，面向鏡頭的那面牆要淡出（見「牆上鏡頭」）
   scene.add(m);
   return m;
@@ -549,7 +564,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215ze' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zf' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -866,7 +881,7 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, ZC, M.wallB);
   const mat = M.wallB.clone(); mat.side = THREE.DoubleSide;
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(cx1 - cx0, ct, cz1 - cz0), mat);
   ceil.position.set((cx0 + cx1)/2, ROOM.h + ct/2, (cz0 + cz1)/2);
-  ceil.castShadow = false; ceil.receiveShadow = true;
+  ceil.castShadow = true; ceil.receiveShadow = true;   // 2026/12/15 zf：天花板也要擋光（原本 false，陽光從上面漏進來）；落地窗的光是從側面窗洞進來，不會被天花板擋住
   ceil.name = 'ceiling';
   scene.add(ceil);
 }   // 2026/12/15 t：側牆中心跟著房間中心
@@ -1040,7 +1055,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215ze');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215zf');
   });
   async function msManifest(){
     try {
@@ -1055,7 +1070,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215ze'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zf'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -3156,7 +3171,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261215ze' });
+  const UNI = createUniform({ THREE, ver: '20261215zf' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
