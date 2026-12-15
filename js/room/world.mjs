@@ -19,6 +19,7 @@
  */
 import * as THREE from '../../vendor/three/three.module.js';
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
+import { mergeGeometries } from '../../vendor/three/BufferGeometryUtils.js';   // 2026/12/15 w 陽台欄杆直條合成一個網格
 import { VRMLoaderPlugin, VRMUtils } from '../../vendor/vrm/three-vrm.module.js';
 /* 手势的词表和演法在 js/brain/gestures.mjs：那是数据，页面只是播放器。
  * 放页面里就只能靠眼睛验；放那边，node 能验它有没有碰到不该碰的骨头。 */
@@ -27,19 +28,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215v';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215w';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215v';
-import { createOutsideView } from './outside.mjs?v=20261215v';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215v';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215w';
+import { createOutsideView } from './outside.mjs?v=20261215w';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215w';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215v';
+import { createPerf } from './perf.mjs?v=20261215w';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215v';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215w';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -407,6 +408,8 @@ const wz0 = winZ - winW/2, wz1 = winZ + winW/2;      // -0.82 ~ -0.22
 const FLOOR_WINDOW = true;
 /* 2026/12/15 r：窗外風景（照片＋會動的燈／雲／日月）。OUTSIDE_VIEW = false 就回到舊的一整塊白板天空 + 半透明乳白玻璃（舊程式碼在下面 else 裡保留）。 */
 const OUTSIDE_VIEW = true;
+/* 2026/12/15 w：落地窗換成落地拉門（黑色鋁框、兩片：後片固定、前片往後滑），外面接陽台。SLIDING_DOOR = false 就回到固定落地窗。 */
+const SLIDING_DOOR = true;
 const FW = {
   z: winZ,                                  // 中心（沿左牆）
   w: (wz1 - wz0) + 0.95,                    // 玻璃寬 ≈ 1.55
@@ -533,20 +536,24 @@ if (!FLOOR_WINDOW) {
     };
     band(10, 40, 0.07); band(62, 14, 0.05); band(84, 26, 0.035);
     const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace;
+    REF.glassTex = gtex;   // 2026/12/15 w：拉門兩片玻璃用同一張淡反光
+    if (!SLIDING_DOOR) {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(FW.w, FW.h),
       new THREE.MeshBasicMaterial({ map: gtex, transparent:true, opacity:1, depthWrite:false, toneMapped:false }));
     glass.rotation.y = Math.PI/2;
     glass.position.set(lx - 0.03, FW.yc, FW.z);
     glass.renderOrder = 5;
     scene.add(glass);
+    }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215v' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215w' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
   }
 
+  if (!SLIDING_DOOR) {   // 2026/12/15 w：拉門有自己的黑鋁框（在下面陽台那段）
   // 細框：左右兩根 + 上下兩根
   const F = FW.frame, fx = lx + 0.012;
   [-1, 1].forEach(sg => rbox(0.05, FW.h + 2*F, F, 0.006, M.trim, fx, FW.yc, FW.z + sg * (FW.w/2 + F/2)));
@@ -554,6 +561,8 @@ if (!FLOOR_WINDOW) {
   rbox(0.05, F, FW.w + 2*F, 0.006, M.trim, fx, FW.top + F/2, FW.z);           // 頂框
   // 兩根直棂，把玻璃分成三片，像拉門窗但不開
   [-1, 1].forEach(sg => rbox(0.035, FW.h, 0.026, 0.005, M.trim, lx + 0.008, FW.yc, FW.z + sg * FW.w/6));
+
+  }
 
   // 窗簾盒：貼在左牆和天花板交接處，比玻璃寬，蓋住窗簾軌道
   const pelW = FW.w + 0.70, pelD = 0.16, pelY = ROOM.h - FW.pelmetGap - FW.pelmetH/2;
@@ -589,6 +598,220 @@ if (!FLOOR_WINDOW) {
   REF.curtainGroup = new THREE.Group();
   scene.add(REF.curtainGroup);
   REF.curtains.forEach(p => REF.curtainGroup.add(p.m));
+}
+
+
+/* ================= 2026/12/15 w：落地拉門 + 陽台本體（加融同意 12:59） =================
+ * 加融：陽台沿整面左牆（前緣到後牆），從拉門門檻走 3 步（STEP 0.575 × 3 = 1.725）到欄杆內側；欄杆高約 1.1，
+ * 細黑鐵直條 + 木扶手；扶手下面藏 LED，像掛鐘的藏光：看不到燈條，只看到光從扶手下面出來、往下平滑淡掉，柔柔照在直條和木地板上。
+ * 全部相對牆寫：左牆內面 lx、牆厚 WALL_T、後牆內面 dz、前緣 Z_FRONT、門洞 FW；房間再改大小會跟著走。
+ * 只有本體：沒有桌椅、盆栽、壁燈。 */
+const WALL_T = BALC.wallT;
+const lxo = lx - WALL_T;                          // 左牆外面
+const deckY = -BALC.deckDrop;                     // 陽台木地板面（比室內低 2 公分）
+const xRi = lxo - BALC.depth;                     // 欄杆內側（門檻外 3 步）
+const RAIL_W = 0.085, RAIL_T = 0.05;              // 木扶手寬、厚
+const xR = xRi - RAIL_W / 2;                      // 欄杆中心線
+const bz0 = dz - WALL_T, bz1 = Z_FRONT;           // 陽台沿牆範圍：後牆外面 → 前緣
+const yTop = deckY + BALC.railH, yUnder = yTop - RAIL_T;
+/* 拉門：後面那片固定（外軌），前面那片往後滑（內軌）。打開後淨開口在門洞前半段，床尾和床左邊走道都不擋。 */
+const DOOR_F = 0.035, PANEL_W = FW.w / 2 + 0.03;
+const SLIDE = { closedZ: FW.z1 - PANEL_W / 2, openZ: FW.z0 + PANEL_W / 2 + 0.02 };
+const OPEN0 = SLIDE.openZ + PANEL_W / 2, OPEN1 = FW.z1;
+const DOOR_ZC = (OPEN0 + OPEN1) / 2;              // 開口中線（走進走出都走這條）
+const BALC_NAV = { x0: xRi + 0.22, x1: lxo - 0.20, z0: bz0 + 0.22, z1: bz1 - 0.20, c0: OPEN0 + 0.17, c1: OPEN1 - 0.17 };
+const RSW = { z: FW.z1 + DOOR_F + 0.32, y: 1.20, s: 0.086 };          // 扶手燈開關：拉門前側牆上（窗簾收攏那團的外面）
+const RSW_STAND = { x: lx + 0.36, z: RSW.z - 0.11 };
+RSW_STAND.face = Math.atan2(lx - RSW_STAND.x, RSW.z - RSW_STAND.z);
+REF.doorOpen = false; REF.railOn = false;
+
+/* 藏光（扶手燈）：跟掛鐘一樣的做法，自發光 = 光色 × 表面本身顏色 × 強度 × 衰減，沒有任何發光網格。
+ * 光源是扶手下面一條線（x = xR、y = yUnder），只往下發光（凹槽擋住側面）：
+ *   emit = (往下的餘弦)^1.6；表面受光 = 法線對光的餘弦（帶一點包覆，細直條不會只亮一條邊）；
+ *   距離衰減 = exp(-r · 0.9)，所以從扶手下面往下、往屋子方向都平滑淡掉，沒有硬邊。 */
+const RAIL_I = 1.0;
+const RG = { uRail: { value: 0 }, uRailCol: { value: new THREE.Color(0xffd2a2) }, uRL: { value: new THREE.Vector4(xR, yUnder - 0.006, bz0, bz1) } };
+function railGlow(mat, key){
+  mat.customProgramCacheKey = () => 'railglow-' + key;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, RG);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nuniform float uRail;\nuniform vec3 uRailCol;\nuniform vec4 uRL;')
+      .replace('#include <emissivemap_fragment>', [
+        '#include <emissivemap_fragment>',
+        'if (uRail > 0.0) {',
+        '  vec3 lp = vec3(uRL.x, uRL.y, clamp(vRW.z, uRL.z, uRL.w));',
+        '  vec3 lv = lp - vRW; float r = max(length(lv), 1e-3); vec3 L = lv / r;',
+        '  vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix));',
+        '  float emit = pow(max(L.y, 0.0), 1.6);',
+        '  float ndl = clamp((dot(nW, L) + 0.25) / 1.25, 0.0, 1.0);',
+        '  float fall = exp(-r * 0.9) * smoothstep(0.0, 0.04, uRL.y - vRW.y);',
+        '  totalEmissiveRadiance += uRailCol * diffuseColor.rgb * (uRail * emit * ndl * fall);',
+        '}',
+      ].join('\n'));
+  };
+}
+
+/* 風化成銀灰的柚木：一塊一塊板子（寬 14 公分、縫 6 公釐），每塊色調不同、有端接縫、直紋、少數節疤和大片風化斑。 */
+function deckTex(lenU, lenV){
+  const W = 1024, Hh = 2048;
+  const c = document.createElement('canvas'); c.width = W; c.height = Hh; const x = c.getContext('2d');
+  const h = document.createElement('canvas'); h.width = W; h.height = Hh; const y = h.getContext('2d');
+  let s = 20261215; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pxM = W / lenU, boardW = 0.140, gap = 0.006;
+  x.fillStyle = '#24211d'; x.fillRect(0, 0, W, Hh); y.fillStyle = '#000'; y.fillRect(0, 0, W, Hh);
+  for (let u0 = 0; u0 < lenU; u0 += boardW + gap) {
+    const bx = Math.round((u0 + gap / 2) * pxM), bw = Math.round(boardW * pxM);
+    let v = -rnd() * 2.4;
+    while (v < lenV) {
+      const len = 1.8 + rnd() * 1.2, v0 = Math.max(0, v), v1 = Math.min(lenV, v + len);
+      const py0 = Math.round(v0 / lenV * Hh), py1 = Math.round(v1 / lenV * Hh), ph = Math.max(1, py1 - py0 - 2);
+      const L = 160 + (rnd() - 0.5) * 30, warm = rnd() * 7 + (rnd() < 0.18 ? 10 : 0);   // 銀灰偏冷一點（太陽是暖光，吃了光才是中性的銀灰）
+      x.fillStyle = 'rgb(' + (L - 13 + warm | 0) + ',' + (L - 5 + warm * 0.5 | 0) + ',' + (L + 9 | 0) + ')';
+      x.fillRect(bx, py0, bw, ph);
+      y.fillStyle = '#c8c8c8'; y.fillRect(bx, py0, bw, ph);
+      for (let i = 0; i < 48; i++) {
+        const gx = bx + rnd() * bw, amp = 0.5 + rnd() * 2.4, fr = 0.003 + rnd() * 0.01, phs = rnd() * 6.28;
+        const dark = rnd() < 0.7, a = 0.05 + rnd() * (dark ? 0.17 : 0.08);
+        x.strokeStyle = dark ? 'rgba(52,53,55,' + a + ')' : 'rgba(222,223,224,' + a + ')';
+        x.lineWidth = 0.6 + rnd() * (dark ? 1.7 : 1.0);
+        y.strokeStyle = dark ? 'rgba(0,0,0,' + Math.min(1, a * 1.6) + ')' : 'rgba(255,255,255,' + a + ')'; y.lineWidth = x.lineWidth;
+        x.beginPath(); y.beginPath();
+        for (let py = py0; py <= py0 + ph; py += 14) {
+          const xx = Math.min(bx + bw - 1, Math.max(bx + 1, gx + Math.sin(py * fr + phs) * amp));
+          if (py === py0) { x.moveTo(xx, py); y.moveTo(xx, py); } else { x.lineTo(xx, py); y.lineTo(xx, py); }
+        }
+        x.stroke(); y.stroke();
+      }
+      if (rnd() < 0.3) {
+        const kx = bx + bw * (0.2 + rnd() * 0.6), ky = py0 + rnd() * ph, kr = 5 + rnd() * 6;
+        const gr = x.createRadialGradient(kx, ky, 0, kx, ky, kr * 2); gr.addColorStop(0, 'rgba(68,60,52,0.55)'); gr.addColorStop(1, 'rgba(68,60,52,0)');
+        x.fillStyle = gr; x.fillRect(kx - kr * 2, ky - kr * 2, kr * 4, kr * 4);
+      }
+      x.fillStyle = 'rgba(38,34,30,0.22)'; x.fillRect(bx, py0, 2, ph); x.fillRect(bx + bw - 2, py0, 2, ph);
+      y.fillStyle = 'rgba(0,0,0,0.35)'; y.fillRect(bx, py0, 1, ph); y.fillRect(bx + bw - 1, py0, 1, ph);
+      v += len;
+    }
+  }
+  for (let i = 0; i < 46; i++) {
+    const cx = rnd() * W, cy = rnd() * Hh, r = 40 + rnd() * 170, a = 0.035 + rnd() * 0.05, d = rnd() < 0.5;
+    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    gr.addColorStop(0, d ? 'rgba(66,62,56,' + a + ')' : 'rgba(205,203,196,' + a + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = ANISO;
+  const bump = new THREE.CanvasTexture(h); bump.anisotropy = ANISO;
+  return { map, bump };
+}
+/* 上油的柚木扶手：直紋沿著扶手長邊 */
+function railWoodTex(){
+  const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const x = c.getContext('2d');
+  let s = 777; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#93623d'; x.fillRect(0, 0, 128, 1024);
+  for (let i = 0; i < 70; i++) {
+    const gx = rnd() * 128, amp = 0.5 + rnd() * 3, fr = 0.004 + rnd() * 0.012, ph = rnd() * 6.28, dark = rnd() < 0.65;
+    x.strokeStyle = dark ? 'rgba(92,56,32,' + (0.12 + rnd() * 0.3) + ')' : 'rgba(190,138,92,' + (0.08 + rnd() * 0.18) + ')';
+    x.lineWidth = 0.6 + rnd() * 2.2; x.beginPath();
+    for (let py = 0; py <= 1024; py += 16) { const xx = gx + Math.sin(py * fr + ph) * amp; if (!py) x.moveTo(xx, py); else x.lineTo(xx, py); }
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+/* 外牆粉刷（隔間牆、樓板邊）：暖灰、細顆粒、底下一點點水痕 */
+function plasterTex(){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d');
+  let s = 4242; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#d3ccc1'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { const v = rnd() < 0.5 ? 0 : 255; x.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.03 + rnd() * 0.05) + ')'; x.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 2, 1 + rnd() * 2); }
+  for (let i = 0; i < 14; i++) { const cx = rnd() * 512, cy = rnd() * 512, r = 30 + rnd() * 110; const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(120,112,100,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(cx - r, cy - r, 2 * r, 2 * r); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+
+const M_ALU = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.36, metalness: 0.6 });   // 黑色陽極鋁
+if (SLIDING_DOOR) {
+  /* 外框（整個牆厚）：兩側立框、上框、下框門檻＋兩條軌道 */
+  const xm = lx - WALL_T / 2;
+  [-1, 1].forEach(sg => rbox(WALL_T, FW.h + 2 * DOOR_F, DOOR_F, 0.004, M_ALU, xm, FW.yc, FW.z + sg * (FW.w / 2 + DOOR_F / 2)));
+  rbox(WALL_T, DOOR_F, FW.w + 2 * DOOR_F, 0.004, M_ALU, xm, FW.top + DOOR_F / 2, FW.z);
+  rbox(WALL_T + 0.01, FW.bottom, FW.w + 2 * DOOR_F, 0.003, M_ALU, xm, FW.bottom / 2, FW.z);
+  [lx - 0.032, lx - 0.068].forEach(tx => rbox(0.006, 0.008, FW.w, 0.002, M_ALU, tx, FW.bottom + 0.004, FW.z));
+  const glassMat = new THREE.MeshBasicMaterial({ map: REF.glassTex || null, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  function slidePanel(xp, zp, handle){
+    const g = new THREE.Group();
+    const H = FW.h - 0.004, Wp = PANEL_W, S = 0.042, Rh = 0.05, D = 0.03;
+    rbox(D, H, S, 0.004, M_ALU, 0, 0, -Wp / 2 + S / 2, g);
+    rbox(D, H, S + 0.008, 0.004, M_ALU, 0, 0, Wp / 2 - (S + 0.008) / 2, g);
+    rbox(D, Rh, Wp - 2 * S, 0.004, M_ALU, 0, H / 2 - Rh / 2, 0, g);
+    rbox(D, Rh + 0.01, Wp - 2 * S, 0.004, M_ALU, 0, -H / 2 + (Rh + 0.01) / 2, 0, g);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(Wp - 2 * S + 0.01, H - 2 * Rh), glassMat);
+    gl.rotation.y = Math.PI / 2; gl.renderOrder = 5; g.add(gl);
+    if (handle) rbox(0.014, 0.30, 0.02, 0.006, M_ALU, D / 2 + 0.012, 0.95 - FW.yc, Wp / 2 - 0.07, g);   // 室內側把手
+    g.position.set(xp, FW.yc + 0.002, zp);
+    scene.add(g);
+    return g;
+  }
+  REF.doorFixed = slidePanel(lx - 0.068, FW.z0 + PANEL_W / 2, false);
+  REF.doorPanel = slidePanel(lx - 0.032, SLIDE.closedZ, true);
+
+  /* 扶手燈開關：古銅小面板（跟大門旁頂燈開關同色系），搖桿跟著開關 */
+  const M_SWB = new THREE.MeshStandardMaterial({ color: 0x4d3c2c, roughness: 0.44, metalness: 0.35 });
+  const M_SWR = new THREE.MeshStandardMaterial({ color: 0x5c4935, roughness: 0.4, metalness: 0.35 });
+  const rsw = new THREE.Group();
+  rbox(0.008, RSW.s, RSW.s, 0.002, M_SWB, lx + 0.004, RSW.y, RSW.z, rsw);
+  REF.railRocker = rbox(0.006, RSW.s * 0.62, RSW.s * 0.5, 0.003, M_SWR, lx + 0.010, RSW.y, RSW.z, rsw);
+  scene.add(rsw);
+  REF.railSwitch = rsw;
+}
+
+/* ---- 陽台本體 ---- */
+{
+  const deckW = lxo - (xR - 0.10), deckL = bz1 - bz0;
+  const DT = deckTex(deckW, deckL);
+  const M_DECK = new THREE.MeshStandardMaterial({ map: DT.map, bumpMap: DT.bump, bumpScale: 1.0, roughness: 0.88 });
+  railGlow(M_DECK, 'deck');
+  const deck = new THREE.Mesh(new THREE.PlaneGeometry(deckW, deckL), M_DECK);
+  deck.rotation.x = -Math.PI / 2; deck.position.set((lxo + xR - 0.10) / 2, deckY, (bz0 + bz1) / 2);
+  deck.receiveShadow = true; scene.add(deck);
+  // 木地板外緣的端面（板厚 3.5 公分）
+  const M_DECKE = new THREE.MeshStandardMaterial({ color: 0x6d6a64, roughness: 0.92 }); railGlow(M_DECKE, 'deckedge');
+  rbox(0.02, 0.035, deckL, 0.004, M_DECKE, xR - 0.11, deckY - 0.0175, (bz0 + bz1) / 2);
+  // 樓板（粉刷）＋ 後端隔間牆（陽台盡頭那面牆，從房子外牆一路到欄杆外）
+  const ptex = plasterTex();
+  const M_PLAS = new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.95 }); railGlow(M_PLAS, 'plaster');
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(lx - (xR - 0.15), 0.17, deckL + 0.14), M_PLAS);
+  slab.position.set((lx + xR - 0.15) / 2, deckY - 0.035 - 0.085, (bz0 - 0.14 + bz1) / 2); slab.receiveShadow = true; scene.add(slab);
+  const pwH = ROOM.h + 0.40 - (deckY - 0.205);
+  const pw = new THREE.Mesh(new THREE.BoxGeometry(lx - (xR - 0.15), pwH, 0.14), M_PLAS);
+  pw.position.set((lx + xR - 0.15) / 2, deckY - 0.205 + pwH / 2, bz0 - 0.07); pw.receiveShadow = true; scene.add(pw);
+
+  /* 欄杆：40 公釐方柱（間距 ≤ 1.45）＋ 16 公釐方直條（中心距 11.5 公分，縫 < 10 公分）＋ 下橫條、上連接條，全部消光黑鐵 */
+  const M_IRON = new THREE.MeshStandardMaterial({ color: 0x1f1e1d, roughness: 0.5, metalness: 0.5 }); railGlow(M_IRON, 'iron');
+  const M_RAILW = new THREE.MeshStandardMaterial({ map: railWoodTex(), roughness: 0.46 });
+  const yBot = deckY + 0.09;
+  function railRun(axis, a0, a1, c){
+    const L = a1 - a0, mid = (a0 + a1) / 2, geos = [];
+    const P = (t, yy, w, hh, d) => { const g = axis === 'z' ? new THREE.BoxGeometry(w, hh, d) : new THREE.BoxGeometry(d, hh, w);
+      if (axis === 'z') g.translate(c, yy, t); else g.translate(t, yy, c); geos.push(g); };
+    const nSeg = Math.max(1, Math.ceil((L - 0.06) / 1.45));
+    for (let i = 0; i <= nSeg; i++) { const t = a0 + 0.03 + (L - 0.06) * i / nSeg;
+      P(t, (deckY + yUnder) / 2, 0.04, yUnder - deckY, 0.04); P(t, deckY + 0.004, 0.10, 0.008, 0.10); }
+    const nB = Math.round((L - 0.06) / 0.115);
+    for (let i = 1; i < nB; i++) { const t = a0 + 0.03 + (L - 0.06) * i / nB; P(t, (yBot + yUnder) / 2, 0.016, yUnder - yBot, 0.016); }
+    P(mid, yBot, 0.04, 0.012, L - 0.06);
+    P(mid, yUnder - 0.01, 0.012, 0.02, L - 0.06);
+    const m = new THREE.Mesh(mergeGeometries(geos), M_IRON); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    const hr = rbox(axis === 'z' ? RAIL_W : L, RAIL_T, axis === 'z' ? L : RAIL_W, 0.016, M_RAILW, axis === 'z' ? c : mid, yTop - RAIL_T / 2, axis === 'z' ? mid : c);
+    const p = hr.geometry.attributes.position, uv = hr.geometry.attributes.uv;   // 木紋一律沿扶手長邊
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (axis === 'z' ? p.getX(i) : p.getZ(i)) / 0.12 + p.getY(i) / 0.12, (axis === 'z' ? p.getZ(i) : p.getX(i)) / 1.3);
+    uv.needsUpdate = true;
+    return m;
+  }
+  railRun('z', bz0, bz1 - 0.02, xR);                 // 沿牆那一長段（後端貼隔間牆）
+  railRun('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2);   // 前端短邊（從預設鏡頭看不到，她走出去才看得到）
 }
 
 /* 右墙（镜头这侧，只露一条，负责"关起门来"的边界） */
@@ -763,7 +986,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215v');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215w');
   });
   async function msManifest(){
     try {
@@ -778,7 +1001,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215v'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215w'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1868,12 +2091,37 @@ function pickInt(){
   return o ? o.userData.int : null;
 }
 
+/* 2026/12/15 w：可走範圍 = 房間 ∪ 陽台 ∪（拉門開著時）門口那條走道。
+ * 終點在陽台：門開著、或人已經在陽台上才給去；門關著人在屋裡，就停在屋裡靠門那邊。人在陽台、門關著，就只能在陽台上走。 */
+const isOutX = x => x < lx - 0.05;
+function clampTarget(x, z){
+  const outNow = isOutX(state.pos.x), wantOut = isOutX(x);
+  if ((wantOut && (REF.doorOpen || outNow)) || (!wantOut && outNow && !REF.doorOpen))
+    return [THREE.MathUtils.clamp(x, BALC_NAV.x0, BALC_NAV.x1), THREE.MathUtils.clamp(z, BALC_NAV.z0, BALC_NAV.z1)];
+  return [THREE.MathUtils.clamp(x, -ROOM.w/2 + 0.35, ROOM.w/2 - 0.35), THREE.MathUtils.clamp(z, dz + 0.30, Z_FRONT - 0.15)];
+}
+function walkable(x, z){
+  if (x >= -ROOM.w/2 + 0.34 && x <= ROOM.w/2 - 0.34 && z >= dz + 0.30 && z <= Z_FRONT - 0.18) return true;
+  if (x >= BALC_NAV.x0 && x <= BALC_NAV.x1 && z >= BALC_NAV.z0 && z <= BALC_NAV.z1) return true;
+  return REF.doorOpen && z >= BALC_NAV.c0 && z <= BALC_NAV.c1 && x >= BALC_NAV.x1 - 0.02 && x <= -ROOM.w/2 + 0.36;
+}
+/* 直線會穿牆（屋裡 ↔ 陽台）就自動改走門口：屋裡門前 → 門外 → 終點（反過來也一樣）。 */
+function routeDoor(){
+  if (state._route) return;
+  const po = isOutX(state.pos.x), wo = isOutX(state.want.x);
+  if (po === wo) return;
+  const pin = new THREE.Vector3(lx + 0.35, 0, DOOR_ZC), pout = new THREE.Vector3(lxo - 0.35, 0, DOOR_ZC);
+  const fin = state.want.clone();
+  state.via = po ? [pin, fin] : [pout, fin];
+  state.want.copy(po ? pout : pin);
+  state._route = true;
+}
+
 function walkTo(x, z){
-  state.pending = null;
+  state.pending = null; state.via = null; state._route = false;
   applyPose('stand');
-  state.want.set(
-    THREE.MathUtils.clamp(x, -ROOM.w/2 + 0.35, ROOM.w/2 - 0.35), 0,
-    THREE.MathUtils.clamp(z, dz + 0.30, Z_FRONT - 0.15));
+  const [cx, cz] = clampTarget(x, z);
+  state.want.set(cx, 0, cz);
   state.walking = true;
   poke();
 }
@@ -2312,9 +2560,16 @@ function moveByKeys(dt){
   if(_dir.lengthSq() < 1e-6) return false;
   _dir.normalize();
   const spd = keys.has('shift') ? 1.25 : 0.80;           // 她 1.36 m，0.8 m/s 已经是小跑
+  const px = state.pos.x, pz = state.pos.z;
   state.pos.addScaledVector(_dir, spd * dt);
-  state.pos.x = THREE.MathUtils.clamp(state.pos.x, -ROOM.w/2 + 0.34, ROOM.w/2 - 0.34);
-  state.pos.z = THREE.MathUtils.clamp(state.pos.z, ZC - ROOM.d/2 + 0.30, Z_FRONT - 0.18);
+  if (!walkable(px, pz)) {   // 本來就站在範圍外（例如快照放的）：照舊夾回房間
+    state.pos.x = THREE.MathUtils.clamp(state.pos.x, -ROOM.w/2 + 0.34, ROOM.w/2 - 0.34);
+    state.pos.z = THREE.MathUtils.clamp(state.pos.z, ZC - ROOM.d/2 + 0.30, Z_FRONT - 0.18);
+  } else if (!walkable(state.pos.x, state.pos.z)) {   // 2026/12/15 w：撞牆就沿牆滑，門開著才走得出去
+    if (walkable(state.pos.x, pz)) state.pos.z = pz;
+    else if (walkable(px, state.pos.z)) state.pos.x = px;
+    else { state.pos.x = px; state.pos.z = pz; }
+  }
   state.faceWant = Math.atan2(_dir.x, _dir.z);
   return true;
 }
@@ -2351,6 +2606,16 @@ function animateInts(dt){
     REF.monLight.intensity += ((REF.monitorOn ? 2.0 : 0) - REF.monLight.intensity) * k;
     if(REF.monScreen) REF.monScreen.color.lerp(REF.monitorOn ? MON_ON : MON_OFF, k);
   }
+  if(REF.doorPanel){   // 2026/12/15 w 拉門滑動
+    const tz = REF.doorOpen ? SLIDE.openZ : SLIDE.closedZ;
+    REF.doorPanel.position.z += (tz - REF.doorPanel.position.z) * Math.min(1, dt * 3.2);
+  }
+  {   // 2026/12/15 w 扶手藏光
+    const tr = REF.railOn ? RAIL_I : 0;
+    RG.uRail.value += (tr - RG.uRail.value) * k;
+    if (!REF.railOn && RG.uRail.value < 1e-4) RG.uRail.value = 0;
+    if (REF.railRocker) REF.railRocker.rotation.z = REF.railOn ? 0.07 : -0.07;
+  }
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
     p.m.position.z += (t - p.m.position.z) * k;
@@ -2369,6 +2634,19 @@ interactable(REF.lampGroup,   '台灯', { reach: 1.05, on: true, use: on => REF.
 interactable(REF.curtainGroup,'窗帘', { reach: 1.5, on: true, use: on => REF.curtainOpen = on });
 interactable(REF.floorGroup,  '落地灯', { reach: 1.15, on: true, use: on => REF.floorOn = on });
 interactable(REF.monGroup,    '电脑屏幕', { reach: 1.2, on: true, use: on => REF.monitorOn = on });
+/* 2026/12/15 w：陽台拉門（door:1）、扶手燈（lamp:4）。都要先走到門邊才按，不隔空開關。
+ * 拉門的站位看她在哪：屋裡 → 門前面向門；陽台上 → 門外面向屋裡。開門時窗簾若關著，順手拉開（不然會穿過布走出去）。 */
+if (REF.doorPanel) {
+  const doorInt = interactable(REF.doorPanel, '阳台门', { reach: 1.0, on: false, use: on => {
+    REF.doorOpen = on;
+    if (on) { const c = INTS.find(i => i.label === '窗帘'); if (c && !c.on) { c.on = true; c.use(true); } }
+  } });
+  Object.defineProperty(doorInt, 'stand', { enumerable: true, get(){
+    return isOutX(state.pos.x) ? { x: lxo - 0.35, z: DOOR_ZC, face: Math.PI / 2 } : { x: lx + 0.35, z: DOOR_ZC, face: -Math.PI / 2 };
+  } });
+  const railInt = interactable(REF.railSwitch, '扶手灯', { reach: 0.9, on: false, use: on => REF.railOn = on });
+  railInt.stand = { x: RSW_STAND.x, z: RSW_STAND.z, face: RSW_STAND.face };
+}
 
 /* 表现层接手：骨头从 nbone 取，姿势从 state 读。 */
 const PERF_API = createPerf({ nbone, state });
@@ -2399,6 +2677,7 @@ function tick(){
   if(vrm){
     // 走位
     if(state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie'){
+      routeDoor();   // 2026/12/15 w
       const d = state.want.clone().sub(state.pos);
       d.y = 0;
       const dist = d.length();
@@ -2406,13 +2685,16 @@ function tick(){
         const sp = Math.min(dist, dt * 0.95);
         state.pos.add(d.normalize().multiplyScalar(sp));
         state.faceWant = Math.atan2(d.x, d.z);
+      } else if(state.via && state.via.length){
+        state.want.copy(state.via.shift());
       } else if(state.pending){
+        state._route = false;
         const p = state.pending; state.pending = null;
         state.pos.copy(p.at);
         applyPose(p.action);
         state.walking = false;
       } else {
-        state.walking = false;
+        state.walking = false; state._route = false;
       }
     }
 
@@ -2700,6 +2982,9 @@ window.__walk = walkTo;
   const lampAt = REF.lampGroup ? REF.lampGroup.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(DESK.x, 0, DESK.z);
   window.__NAV = {
     bounds, adjust, blocks: BLOCK,
+    /* 2026/12/15 w：陽台。bounds 還是房間；陽台另外給，clamp 會看門開沒開、她在哪 */
+    balcony: { x0: BALC_NAV.x0, x1: BALC_NAV.x1, z0: BALC_NAV.z0, z1: BALC_NAV.z1, door: { z0: BALC_NAV.c0, z1: BALC_NAV.c1 }, wallX: lx - 0.05, railX: xR, deckY, doorOpen: () => !!REF.doorOpen },
+    clamp: (x, z) => clampTarget(x, z),
     rug: { x: 0.02, z: 0.55, r: 0.80 },
     camera: { x: CAM_HOME.p[0], y: CAM_HOME.p[1], z: CAM_HOME.p[2] },
     spots: {
@@ -2710,6 +2995,10 @@ window.__walk = walkTo;
       '衣櫃前':   { name: '衣櫃前', x: 0.95, z: WZ + 0.18 + 0.42 },
       '椅子旁':   { name: '椅子旁', x: CHAIR.x + 0.34, z: CHAIR.z },
       '開關前':   { name: '開關前', x: SWITCH.x, z: dz + SWITCH.stand },
+      '陽台門前': { name: '陽台門前', x: lx + 0.35, z: DOOR_ZC },
+      '陽台門外': { name: '陽台門外', x: lxo - 0.35, z: DOOR_ZC },
+      '陽台':     { name: '陽台', x: xRi + 0.30, z: DOOR_ZC },
+      '扶手燈開關前': { name: '扶手燈開關前', x: RSW_STAND.x, z: RSW_STAND.z },
     },
     items: () => ([
       { name: '床', x: BED.x, z: BED.z },
@@ -2722,6 +3011,9 @@ window.__walk = walkTo;
       { name: '牆上開關（門旁）', x: SWITCH.x, z: ZC - ROOM.d / 2 },
       { name: '吸頂燈', x: 0, z: ZC },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
+      { name: '陽台拉門' + (REF.doorOpen ? '（開著）' : '（關著）'), x: lx - WALL_T / 2, z: DOOR_ZC },
+      { name: '扶手燈開關（拉門旁牆上）', x: lx, z: RSW.z },
+      { name: '陽台欄杆', x: xR, z: DOOR_ZC },
     ]),
   };
 }

@@ -22,7 +22,7 @@ import * as THREE from '../../vendor/three/three.module.js';
 
 /* 這組數字都是「相對窗」的，明天房間加大、窗移位，只要改 world.mjs 傳進來的窗範圍就好。 */
 export const OUTSIDE = {
-  dist: 8.0,            // 板子在左牆外幾公尺（陽台之後放這中間；越大越不會被擋）
+  dist: 20.0,           // 板子在左牆外幾公尺（2026/12/15 w：陽台 1.9 公尺深，板子退到 20 公尺；畫面照視線方向取，距離不影響構圖）
   centerAzDeg: 57.3,    // 照片中心對著的方位（從窗的外法線往後牆方向量）；預設鏡頭看窗大約是 58～68 度
   halfTan: 1.0,         // 照片左右半寬的 tan（1.0 = 水平視角 90 度）
   horizonV: 0.543,      // 照片裡地平線（海平面）離底邊的比例
@@ -210,9 +210,9 @@ export function createOutsideView({ win, roomH, basePath = 'assets/room/outside/
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, depthWrite: true });
   const zc = (win.z0 + win.z1) / 2;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(90, 50), mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(260, 150), mat);   // 2026/12/15 w：板子退遠，跟著放大，邊緣永遠在視野外
   mesh.rotation.y = Math.PI / 2;
-  mesh.position.set(win.x - OUTSIDE.dist, roomH / 2 + 6, zc);
+  mesh.position.set(win.x - OUTSIDE.dist, roomH / 2 + 12, zc);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
 

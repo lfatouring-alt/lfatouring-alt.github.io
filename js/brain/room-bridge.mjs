@@ -15,6 +15,7 @@
 const KIND_BY_NAME = {
   '床': 'bed', '椅子': 'chair', '桌子': 'desk', '衣柜': 'wardrobe',
   '顶灯': 'lamp', '台灯': 'lamp', '落地灯': 'lamp', '窗帘': 'curtain',
+  '扶手灯': 'lamp', '阳台门': 'door',   // 2026/12/15 w 陽台：扶手燈 = lamp:4，拉門 = door:1
 };
 
 export function attachRoom(win, { registry } = {}) {
@@ -130,8 +131,11 @@ export function attachRoom(win, { registry } = {}) {
     }
     x = Math.round(x * 100) / 100; z = Math.round(z * 100) / 100;
     const notes = [];
-    const cx = Math.min(NAV.bounds.x1, Math.max(NAV.bounds.x0, x)), cz = Math.min(NAV.bounds.z1, Math.max(NAV.bounds.z0, z));
-    if (cx !== x || cz !== z) notes.push('原本的點在可走範圍外，改到邊界');
+    /* 2026/12/15 w：有陽台時用 NAV.clamp（看門開沒開、她在不在陽台） */
+    const cl = NAV.clamp ? NAV.clamp(x, z) : [Math.min(NAV.bounds.x1, Math.max(NAV.bounds.x0, x)), Math.min(NAV.bounds.z1, Math.max(NAV.bounds.z0, z))];
+    const cx = Math.round(cl[0] * 100) / 100, cz = Math.round(cl[1] * 100) / 100;
+    if (NAV.balcony && x < NAV.balcony.wallX && cx >= NAV.balcony.wallX) notes.push('陽台拉門關著，要先 toggle door:1 開門');
+    else if (cx !== x || cz !== z) notes.push('原本的點在可走範圍外，改到邊界');
     const adj = NAV.adjust(cx, cz);
     if (adj.moved) notes.push('原本的點在' + adj.hit + '裡面，改站到' + adj.hit + '旁邊');
     if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie') { applyPose('stand'); notes.push('先站起來'); }
@@ -196,7 +200,7 @@ export function attachRoom(win, { registry } = {}) {
       name: 'go_to',
       description: '走到某件家具旁边',
       intent: '走过去',
-      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'], required: false } },
+      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain', 'door'], required: false } },
       run: async (w, args, { signal } = {}) => {
         const { target } = args;
         /* 2026/12/15 座標走路：go_to {x, z} 或 {spot} */
@@ -262,12 +266,12 @@ export function attachRoom(win, { registry } = {}) {
     },
     {
       name: 'toggle',
-      description: '把灯、窗帘打开或关掉（太远会先走过去）',
+      description: '把灯、窗帘、阳台拉门打开或关掉（太远会先走过去）',
       intent: '去开关一下',
       // 只说"切换"是不够的：她开口说"开灯"，执行成"关灯"，话和事就反了。
       // 所以给一个显式的目标状态；不写才退化成切换。
       schema: {
-        target: { type: 'entity', kinds: ['lamp', 'curtain'] },
+        target: { type: 'entity', kinds: ['lamp', 'curtain', 'door'] },
         state: { type: 'enum', values: ['on', 'off'], required: false },
       },
       // 参数不能叫 state：这个函数里 state 是屋子的状态对象，同名就会把 state.pos 变成 "on".pos
@@ -314,7 +318,7 @@ export function attachRoom(win, { registry } = {}) {
       name: 'look_at',
       description: '转头看某个方向或某件东西（身体不动）',
       intent: '看一眼',
-      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain'], required: false } },
+      schema: { target: { type: 'entity', kinds: ['bed', 'chair', 'desk', 'wardrobe', 'lamp', 'curtain', 'door'], required: false } },
       run: (w, args) => {
         const { target } = args;
         /* 2026/12/15 座標轉向：look_at {x, z} 或 {facing_deg} */
