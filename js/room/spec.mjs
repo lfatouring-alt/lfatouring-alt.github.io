@@ -76,4 +76,4 @@ export const DOOR  = { x:-0.25, w:0.62, h:1.75 };
  * 高度：加融要一般開關高度，中心離地 1.2 公尺；面板約一個手掌大（12 × 12 公分）。
  * stand：她站在牆前 0.40 公尺開關前面；面向牆（背對鏡頭）。 */
 export const CEIL = { d: 0.607, h: 0.103 };
-export const SWITCH = { x: 0.23, y: 1.2, w: 0.12, h: 0.12, stand: 0.40 };
+export const SWITCH = { x: 0.23, y: 0.785, w: 0.12, h: 0.12, stand: 0.40 };
