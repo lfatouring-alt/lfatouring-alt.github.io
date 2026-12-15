@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zc';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zd';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215zc';
-import { createOutsideView } from './outside.mjs?v=20261215zc';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215zc';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215zd';
+import { createOutsideView } from './outside.mjs?v=20261215zd';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215zd';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215zc';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zc';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261215zd';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zd';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215zc';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215zd';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -428,6 +428,7 @@ function wallBox(w, h, d, x, y, z, mat){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
   m.receiveShadow = true;          // 墙不投影，只吃影
+  m.userData.wallSide = x < -ROOM.w/2 + 0.001 ? 'L' : (x > ROOM.w/2 - 0.001 ? 'R' : 'B');   // 2026/12/15 zd：牆上鏡頭在牆外時，面向鏡頭的那面牆要淡出（見「牆上鏡頭」）
   scene.add(m);
   return m;
 }
@@ -548,7 +549,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zc' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zd' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -1026,7 +1027,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215zc');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215zd');
   });
   async function msManifest(){
     try {
@@ -1041,7 +1042,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zc'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zd'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -2902,20 +2903,21 @@ tick();
 
 /* ================= 2026/12/15 zc：牆上鏡頭（加融同意） =================
  * 一台「架在牆上」的鏡頭，就是開網頁時那一台，不會換成別的模式，也不跟著她動：
- *   - 位置：永遠在貼牆的隱形軌道上（圓角長方形，離牆面只留 4 公分，只有四個角稍微倒圓），不會離開牆、不會進到房間裡。
- *     左牆、右牆、後牆用房間內面；前面沒有實體牆（那是鏡頭這一側的切面），軌道就貼在前緣線 z = Z_FRONT（第四面牆）內 4 公分。
+ *   - 位置：永遠在隱形軌道上（圓角長方形，一圈 4 面牆）。前面那一邊就是舊的預設鏡頭那條線 z = CAM_HOME.z × FIT（≈3.35，前緣外 1.75 公尺），
+ *     左、右、後三邊往牆外推「同樣的距離」（前緣到鏡頭線的距離），所以四邊都離牆一樣遠，開頁畫面跟 zc 之前的預設一模一樣。
+ *   - 鏡頭在某面牆外面時，那一面牆（只有牆，用 wallBox 蓋的那幾塊）會淡出到看不見，其他東西（門片、窗框、衣櫃、陽台、家具）一律不動。
  *   - ← →：沿軌道橫移，一圈圈繞（循環）；看的方向永遠是水平朝房間中心（俯角維持預設）。
- *   - ＋ −：不是前進後退，是鏡頭變焦（FOV）：＋ 拉長焦（視角變窄）、− 變廣角，最廣到「從這面牆看得到整間房間的四個角」為止（最多 92° 水平），位置不動。
+ *   - ＋ −：不是前進後退，是鏡頭變焦（FOV）：＋ 拉長焦（視角變窄）、− 變廣角，最廣到「從這個位置看得到整間房間的四個角」為止（最多 92° 水平），位置不動。
  *   - 沒有任何自動跟拍、說話推鏡、自動構圖；開頁之後鏡頭看的方向只有按鈕會改。
  *   - FIT（窄螢幕）只用在開頁時的初始取景，不會之後飄移。 */
 {
   const bar = document.createElement('div'); bar.id = 'cambar';
   const BTN = [['left', '←', '鏡頭往左'], ['right', '→', '鏡頭往右'], ['in', '＋', '鏡頭拉近（變焦）'], ['out', '−', '鏡頭拉遠（廣角）']];
   const held = { left: false, right: false, in: false, out: false };
-  const CLEAR = 0.04;                          // 離牆面的距離（公尺）
-  const R_CORNER = 0.35;                       // 四個角倒圓半徑
-  const TAP = { s: 0.30, z: 0.18 };            // 點一下：橫移 0.3 公尺／變焦 18%
-  const SPEED = { s: 1.10, z: 0.90 };          // 按住：橫移 1.1 公尺／秒、變焦每秒 e^0.9 倍
+  let MARGIN = 1.75;                           // 軌道離牆面的距離（公尺）＝ 舊預設鏡頭線離前緣的距離（init 時用 FIT 算）
+  const R_CORNER = 0.9;                        // 四個角倒圓半徑
+  const TAP = { s: 0.40, z: 0.18 };            // 點一下：橫移 0.4 公尺／變焦 18%
+  const SPEED = { s: 1.60, z: 0.90 };          // 按住：橫移 1.6 公尺／秒、變焦每秒 e^0.9 倍
   const HOLD_MS = 220;                         // 超過這麼久才算「按住」，之前放開算點一下
   const TGT = new THREE.Vector3(CAM_HOME.t[0], CAM_HOME.t[1], CAM_HOME.t[2]);   // 看向房間中心（預設鏡頭的瞄點）
   const XW = ROOM.w / 2, ZBW = Z_FRONT - ROOM.d;
@@ -2926,7 +2928,7 @@ tick();
 
   /* 軌道：圓角長方形。順序：前面往右 → 右牆往後 → 後牆往左 → 左牆往前（s 增加 ＝ 鏡頭往畫面右邊走，→ 鍵） */
   function buildRail(){
-    const xl = -XW + CLEAR, xr = XW - CLEAR, zb = ZBW + CLEAR, zf = Z_FRONT - CLEAR, R = R_CORNER;
+    const xl = -XW - MARGIN, xr = XW + MARGIN, zb = ZBW - MARGIN, zf = Z_FRONT + MARGIN, R = R_CORNER;
     const pts = [], push = (x, z) => pts.push([x, z]);
     const line = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.04)); for (let i = 0; i < n; i++) push(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); };
     const arc = (cx, cz, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * R / 0.03)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; push(cx + R * Math.cos(a), cz + R * Math.sin(a)); } };
@@ -2952,11 +2954,9 @@ tick();
   }
   const dirTo = (px, pz) => { const dx = TGT.x - px, dz = TGT.z - pz, n = Math.hypot(dx, dz) || 1; return [dx / n, dz / n]; };
 
-  /* 預設視角：把「舊預設鏡頭」看到的後牆寬度原樣搬到貼牆位置（舊預設在 z = 3.35·FIT，水平半角 tan19°·畫面比例）。
-   * 近的牆看起來會比較廣，但後牆的取景一樣；FIT 只在這裡進來（窄螢幕開頁時取景退多少）。 */
+  /* 預設視角＝舊預設鏡頭：垂直 38°（CAM_HOME.fov）。窄螢幕開頁時 FIT 退遠，這裡改成同比例變廣（位置不動、不漂移）。 */
   function defaultTan(){
-    const distOld = CAM_HOME.p[2] * FIT0 - ZBW, distNew = RAIL.zf - ZBW;
-    return Math.tan(CAM_HOME.fov / 2 * Math.PI / 180) * aspect() * distOld / distNew;
+    return Math.tan(CAM_HOME.fov / 2 * Math.PI / 180) * aspect() * (FIT / FIT0);
   }
   /* 這個位置最廣能廣到哪：房間四個角（離鏡頭前方 1 公尺以上的）都要在畫面內，再多留 25%；至少比預設再廣 12%；水平最多 92° */
   const corners = [[-XW, ZBW], [XW, ZBW], [-XW, Z_FRONT], [XW, Z_FRONT]];
@@ -2971,11 +2971,32 @@ tick();
     return Math.min(TCAP, vcap, Math.max(defaultTan() * 1.12, need * 1.25));
   }
 
+  /* 牆淡出：只處理 wallBox 蓋的牆。每塊牆各複製一份材質（開頭就設 transparent，之後不用重編著色器），
+   * 鏡頭在那面牆平面外面 d 公尺 → 不透明度 = 1 − d/0.5，d ≥ 0.5 公尺就完全隱藏；牆本來就不投影，所以隱藏不會改光影。 */
+  const WALLS = [];
+  function initWalls(){
+    scene.traverse(m => {
+      if (!m.isMesh || !m.userData.wallSide) return;
+      m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 1;
+      WALLS.push({ m, side: m.userData.wallSide, o: 1 });
+    });
+  }
+  function fadeWalls(){
+    const x = cam.position.x, z = cam.position.z;
+    const beyond = { L: -XW - x, R: x - XW, B: ZBW - z };
+    for (const w of WALLS) {
+      const o = 1 - THREE.MathUtils.clamp(beyond[w.side] / 0.5, 0, 1);
+      if (Math.abs(o - w.o) < 0.003) continue;
+      w.o = o; w.m.material.opacity = o; w.m.visible = o > 0.02;
+    }
+  }
   function init(){
     FIT0 = FIT;
     CAM_Y = 1.34 + (FIT0 - 1) * 0.32;
     PITCH = Math.atan2(CAM_Y - (CAM_HOME.t[1] + (FIT0 - 1) * 0.26), CAM_HOME.p[2] * FIT0 - CAM_HOME.t[2]);   // 預設俯角（約 11°）
+    MARGIN = CAM_HOME.p[2] * FIT0 - Z_FRONT;
     RAIL = buildRail();
+    initWalls();
     MC.s = MC.ts = -(RAIL.xl + RAIL.R);                      // 預設鏡頭的 x（她在房間中間時 0）投影到軌道上：前面那一邊的正中（軌道從前面左端圓角後開始量，x = s + xl + R）
     MC.z = MC.tz = Math.log(defaultTan());
     MC.ready = true; apply(true);
@@ -2992,6 +3013,7 @@ tick();
     _m.lookAt(_e, _t, _up); cam.quaternion.setFromRotationMatrix(_m);
     const a = aspect(), fov = 2 * Math.atan(Math.exp(MC.z) / a) * 180 / Math.PI;
     if (Math.abs(fov - _lastFov) > 0.005 || Math.abs(a - _lastAsp) > 1e-4) { cam.fov = fov; cam.aspect = a; cam.updateProjectionMatrix(); _lastFov = fov; _lastAsp = a; }
+    fadeWalls();
     MC.wmax = wmax; MC.pos = [px, pz];
   }
   function press(kind){
@@ -3025,7 +3047,7 @@ tick();
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   window.__camManual = MC;
-  window.__camRail = { get: () => RAIL, press, release, clear: CLEAR };
+  window.__camRail = { get: () => RAIL, press, release, margin: () => MARGIN, walls: () => WALLS.map(w => [w.side, +w.o.toFixed(2), w.m.visible]) };
   window.__camManualTick = dt => {
     if (!MC.ready) init();
     const now = performance.now();
@@ -3118,7 +3140,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261215zc' });
+  const UNI = createUniform({ THREE, ver: '20261215zd' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
