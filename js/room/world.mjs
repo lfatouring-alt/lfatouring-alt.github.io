@@ -28,19 +28,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215y';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215z';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215y';
-import { createOutsideView } from './outside.mjs?v=20261215y';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215y';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215z';
+import { createOutsideView } from './outside.mjs?v=20261215z';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215z';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215y';
+import { createPerf } from './perf.mjs?v=20261215z';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215y';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215z';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -547,7 +547,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215y' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215z' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -1025,7 +1025,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215y');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215z');
   });
   async function msManifest(){
     try {
@@ -1040,7 +1040,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215y'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215z'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -2875,7 +2875,9 @@ function tick(){
     }
 
     // 相机：只轻微跟，别把房间晃晕
-    if(!window.__camLock){
+    if(window.__camManual && window.__camManual.on){
+      window.__camManualTick(dt);   // 2026/12/15 z：手動鏡頭，不被自動構圖拉回
+    } else if(!window.__camLock){
       /* FIT 是窄屏的退远倍数。这里必须带进来——原来只在 resize 里设 cam.position，
        * 会被这一行每帧覆盖掉，等于白设。 */
       /* camK 是表现层的推镜系数（说话时 0.97）：她说的时候镜头近一点，
@@ -2890,6 +2892,89 @@ function tick(){
   renderer.render(scene, cam);
 }
 tick();
+
+
+/* ================= 2026/12/15 z：鏡頭控制鈕（加融同意） =================
+ * 右下角四顆：← → ＋ −。← → 沿前面那道牆線（第四面牆，z = Z_FRONT）左右滑，一直對著房間中心；
+ * ＋ 從牆線往房間裡推、− 往回拉，拉到底就停在牆線上，不會退到牆後面。按住連續、點一下走一小步。
+ * 按了任何一顆就改成手動：原本每幀把鏡頭拉回預設構圖的那段不再動鏡頭；預設載入畫面不變。
+ * 預設鏡頭在 z ≈ 3.35·FIT（牆線外面 1.75 公尺以上），所以第一次按的時候鏡頭會先滑到牆線上。 */
+{
+  const bar = document.createElement('div'); bar.id = 'cambar';
+  const BTN = [['left', '←', '鏡頭往左'], ['right', '→', '鏡頭往右'], ['in', '＋', '鏡頭拉近'], ['out', '−', '鏡頭拉遠']];
+  const held = { left: false, right: false, in: false, out: false };
+  const TAP_STEP = { x: 0.22, d: 0.18 };      // 點一下走的距離（公尺）
+  const SPEED = { x: 0.85, d: 0.70 };         // 按住時的速度（公尺／秒）
+  const MC = { on: false, x: 0, d: 0, tx: 0, td: 0, init: false };
+  const railZ = Z_FRONT;
+  const target = new THREE.Vector3(0, 0.62, ZC);
+  function limits(){
+    const xl = -ROOM.w / 2 + 0.35, xr = ROOM.w / 2 - 0.30;   // 畫面左端（陽台）在 +x 2.22、畫面右端（書桌）在 −x −2.17          // 左端 −2.22、右端 2.17（右牆內面 2.52）
+    const dmax = railZ - (ZC + 0.95);                                 // 往前推最多到房間中心前 0.95（不會進床、桌子）
+    return { xl, xr, dmax };
+  }
+  function takeManual(){
+    if (MC.on) return;
+    const L = limits();
+    MC.x = MC.tx = THREE.MathUtils.clamp(cam.position.x, L.xl, L.xr);
+    MC.d = MC.td = THREE.MathUtils.clamp(railZ - cam.position.z, 0, L.dmax);
+    MC.on = true; MC.init = true;
+  }
+  function press(kind){
+    takeManual();
+    held[kind] = true; bar.classList.add('act');
+    MC['_' + kind + 'T'] = performance.now(); MC['_' + kind + 'moved'] = false;
+  }
+  function release(kind){
+    if (!held[kind]) return;
+    held[kind] = false;
+    const tapped = !MC['_' + kind + 'moved'];
+    if (tapped) {
+      if (kind === 'left') MC.tx += TAP_STEP.x; if (kind === 'right') MC.tx -= TAP_STEP.x;   // 畫面往左看＝鏡頭往右移
+      if (kind === 'in') MC.td += TAP_STEP.d; if (kind === 'out') MC.td -= TAP_STEP.d;
+    }
+    if (!Object.values(held).some(Boolean)) setTimeout(() => bar.classList.remove('act'), 1200);
+  }
+  BTN.forEach(([kind, label, title]) => {
+    const b = document.createElement('button'); b.textContent = label; b.title = title; b.dataset.cam = kind;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(kind); });
+    const up = e => { release(kind); };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    bar.appendChild(b);
+  });
+  document.body.appendChild(bar);
+  window.__camManual = MC;
+  window.__camManualTick = dt => {
+    if (!MC.on) return;
+    const L = limits();
+    const holdMove = (kind, dt2) => { if (held[kind] && performance.now() - MC['_' + kind + 'T'] > 220) { MC['_' + kind + 'moved'] = true; return true; } return false; };
+    if (holdMove('left')) MC.tx += SPEED.x * dt;
+    if (holdMove('right')) MC.tx -= SPEED.x * dt;
+    if (holdMove('in')) MC.td += SPEED.d * dt;
+    if (holdMove('out')) MC.td -= SPEED.d * dt;
+    MC.tx = THREE.MathUtils.clamp(MC.tx, L.xl, L.xr);
+    MC.td = THREE.MathUtils.clamp(MC.td, 0, L.dmax);
+    const k = Math.min(1, dt * 7);
+    MC.x += (MC.tx - MC.x) * k; MC.d += (MC.td - MC.d) * k;
+    const y = 1.34 + (FIT - 1) * 0.32;
+    const base = new THREE.Vector3(MC.x, y, railZ);
+    const dir = target.clone().sub(base).normalize();
+    const want = base.addScaledVector(dir, MC.d);
+    /* 從預設位置（在牆線外面）第一次接手時，平滑滑到牆線上，不跳；朝向也一起慢慢轉。 */
+    if (!MC.settled) {
+      if (!MC.look) {
+        const d = cam.getWorldDirection(new THREE.Vector3());
+        MC.look = cam.position.clone().add(d);
+        MC.q0 = cam.quaternion.clone();
+      }
+      cam.position.lerp(want, k);
+      MC.look.lerp(target, k);
+      cam.lookAt(MC.look);
+      if (cam.position.distanceTo(want) < 0.004) { cam.position.copy(want); MC.settled = true; cam.lookAt(target); }
+    } else { cam.position.copy(want); cam.lookAt(target); }
+  };
+}
 
 function fitCamera(){
   FIT = fitFactor();
