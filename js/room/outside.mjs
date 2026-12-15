@@ -17,15 +17,27 @@
  * 網址 ?skyhour=22.5 可以強制「天上現在幾點」（測試用），沒設就用台灣時間。
  *
  * 想回到舊的白板天空：world.mjs 把 OUTSIDE_VIEW 改成 false。
+ *
+ * 2026/12/16 v=20261216a（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
+ *   換成一整張 180 度的全景（pano-day／dusk／night.jpg 2560×1440、pano-mask.png 1280×720，三張對位好），
+ *   從前面（+z）往後牆（−z）一路變化：山脈 → 稻田小河 → 隔壁村子屋頂和檳榔樹 → 山尾接海岸漁村 → 大海和防波堤。
+ *   視點只有二樓高：海平線就在眼睛高度（el = 0），近處屋頂、樹就在陽台外面。
+ *   對應方式：水平是方位角線性（中心 = 窗外法線 −x，左右各 95 度），垂直是仰角線性（地平線在 horizonV），
+ *   照片頂端以上往天頂漸變到 uZ* 天頂色；兩邊超過 95 度（只有從房子外面往屋頂上方看得到）慢慢混成兩邊的平均，背後不會有接縫。
+ *   板子換成包住整間房子的大球（半徑 40 公尺），任何方向都有天；不畫的規則改成「視線會進房子盒子的、又不是穿過窗洞的才不畫」。
+ *   舊的 sky-*.jpg、mask.png 留著沒用（回復用）。
  */
 import * as THREE from '../../vendor/three/three.module.js';
 
 /* 這組數字都是「相對窗」的，明天房間加大、窗移位，只要改 world.mjs 傳進來的窗範圍就好。 */
 export const OUTSIDE = {
   dist: 20.0,           // 板子在左牆外幾公尺（2026/12/15 w：陽台 1.9 公尺深，板子退到 20 公尺；畫面照視線方向取，距離不影響構圖）
-  centerAzDeg: 57.3,    // 照片中心對著的方位（從窗的外法線往後牆方向量）；預設鏡頭看窗大約是 58～68 度
+  centerAzDeg: 57.3,    // 太陽月亮弧線、雲的參考方位（從窗的外法線往後牆方向量）；預設鏡頭看窗大約是 58～68 度
   halfTan: 1.0,         // 照片左右半寬的 tan（1.0 = 水平視角 90 度）
-  horizonV: 0.543,      // 照片裡地平線（海平面）離底邊的比例
+  horizonV: 0.5181,     // 全景裡地平線（海平面）離底邊的比例（2026/12/16）
+  azSpanDeg: 190,       // 全景左右涵蓋的方位角（中心 = 窗外法線 −x，左右各 95 度）
+  vSpanDeg: 103.5,      // 全景上下涵蓋的仰角（照片 −53.6 度 ～ +49.9 度）
+  sphereR: 40,          // 包住房子的大球半徑（鏡頭 far = 60）
   sunPeakDeg: 3.6, moonPeakDeg: 3.6,    // 太陽／月亮弧線最高的仰角（為了讓窗看得到，壓得比真的低）
   arcSpanDeg: 36,       // 太陽／月亮 12 小時內左右走過的角度
   arcCenterDeg: 7.5,    // 弧線中點相對照片中心的方位差（正好落在預設鏡頭看窗的那一條）
@@ -53,6 +65,9 @@ uniform vec4  uWin;          // zmin, zmax, ymin, ymax
 uniform float uWinX;
 uniform float uA0, uHalfTan, uHorizonV;
 uniform float uCloud;
+uniform float uAzSpan, uVSpan, uElTop;
+uniform vec3  uZDay, uZDusk, uZNight;   // 天頂色（照片頂端以上漸變過去）
+uniform vec3  uBoxMin, uBoxMax;         // 房子盒子（視線會進去的就不畫）
 
 const float PI = 3.14159265;
 
@@ -67,19 +82,18 @@ float fbm(vec2 p){
   return s;
 }
 
-// 視線方向 -> 照片座標（直線透視，照片中心朝向方位 uA0）
+// 視線方向 -> 全景座標（2026/12/16：方位角、仰角都線性；az 0 = 窗外法線 −x，正 = 往後牆 −z）
+float azOf(vec3 d){ return atan(-d.z, -d.x); }
 vec2 proj(vec3 d, out float fwd){
-  float dn = -d.x, dz = -d.z;
-  float h = length(vec2(dn, dz));
-  float az = atan(dz, dn) - uA0;
-  float c = cos(az);
-  fwd = c;
-  float cc = max(c, 0.04);
-  float tx = tan(clamp(az, -1.5, 1.5));
-  float ty = d.y / max(h * cc, 1e-4);
-  return vec2(0.5 + 0.5 * tx / uHalfTan, uHorizonV + ty / (2.0 * uHalfTan * 9.0 / 16.0));
+  float az = azOf(d);
+  float el = asin(clamp(d.y, -1.0, 1.0));
+  fwd = cos(az);
+  return vec2(0.5 + az / uAzSpan, uHorizonV + el / uVSpan);
 }
-
+// 取一個方向的顏色＋遮罩；超過全景左右邊（|az| > 95 度）慢慢混成兩邊的平均，到正背後剛好一半一半（沒有接縫）
+vec3 sampCol(vec2 uv){
+  return texture2D(tDay, uv).rgb * uDayBright * uW.x + texture2D(tDusk, uv).rgb * uW.y + texture2D(tNight, uv).rgb * uW.z;
+}
 void main(){
   vec3 camToP = vW - cameraPosition;
   vec3 d = normalize(camToP);
@@ -89,16 +103,38 @@ void main(){
   float t = (uWinX - cameraPosition.x) / camToP.x;
   vec3 hit = cameraPosition + camToP * t;
   bool throughWin = t > 0.0 && hit.z >= uWin.x && hit.z <= uWin.y && hit.y >= uWin.z && hit.y <= uWin.w;
-  if(d.x >= -0.0001 && !throughWin) discard;
+  if(d.x >= -0.0001 && !throughWin){
+    /* 2026/12/16：往屋內方向的視線，只有會進房子盒子的才不畫（風景永遠不蓋到房間）；
+     * 從陽台、牆上鏡頭往陽台兩端外面、屋頂上方看，就照樣畫天和風景。鏡頭在房子裡面時跟以前一樣只畫穿過窗洞的。 */
+    vec3 inv = 1.0 / (d + sign(d) * 1e-6 + vec3(1e-7));
+    vec3 ta = (uBoxMin - cameraPosition) * inv, tb = (uBoxMax - cameraPosition) * inv;
+    vec3 tn = min(ta, tb), tf = max(ta, tb);
+    float tN = max(max(tn.x, tn.y), tn.z), tF = min(min(tf.x, tf.y), tf.z);
+    if(tF >= max(tN, 0.0)) discard;
+  }
 
   float fwd;
   vec2 uv = proj(d, fwd);
-  vec2 uvc = clamp(uv, vec2(0.002), vec2(0.998));
+  vec2 uvc = clamp(uv, vec2(0.0005), vec2(0.9995));
   vec3 cDay = texture2D(tDay, uvc).rgb * uDayBright;
   vec3 cDusk = texture2D(tDusk, uvc).rgb;
   vec3 cNight = texture2D(tNight, uvc).rgb;
   vec3 col = cDay * uW.x + cDusk * uW.y + cNight * uW.z;
   vec3 mk = texture2D(tMask, uvc).rgb;
+  // 超過左右邊：跟另一邊混（到正背後一半一半）
+  float azE = abs(uv.x - 0.5) * uAzSpan - 0.5 * uAzSpan;
+  if(azE > 0.0){
+    float wo = 0.5 * clamp(azE / (PI - 0.5 * uAzSpan), 0.0, 1.0);
+    vec2 uvo = vec2(1.0 - uvc.x, uvc.y);
+    col = mix(col, sampCol(uvo), wo);
+    mk = mix(mk, texture2D(tMask, uvo).rgb, wo);
+  }
+  // 照片頂端以上：往天頂色漸變
+  float elv = asin(clamp(d.y, -1.0, 1.0));
+  float zt = smoothstep(uElTop - 0.12, 1.45, elv);
+  vec3 zen = uZDay * uDayBright * uW.x + uZDusk * uW.y + uZNight * uW.z;
+  col = mix(col, zen, zt);
+  cDay = mix(cDay, uZDay * uDayBright, zt); cDusk = mix(cDusk, uZDusk, zt); cNight = mix(cNight, uZNight, zt);
   float sky = mk.r, lightsM = mk.g, seaM = mk.b;
   float wNightish = uW.z + uW.y * 0.75;
 
@@ -129,7 +165,7 @@ void main(){
     // 雲：用一層高空平面的透視（越靠近地平線越扁、越密、越淡）
     float azR = atan(-d.z, -d.x) - uA0;
     vec2 P = vec2(h0 * sin(azR), h0 * cos(azR)) / (d.y + 0.045);
-    float fade = smoothstep(0.003, 0.05, tanE) * (1.0 - smoothstep(0.9, 1.6, tanE));
+    float fade = smoothstep(0.003, 0.05, tanE) * (1.0 - smoothstep(2.5, 7.0, tanE));   // 2026/12/16：抬頭也看得到雲
     vec2 wind = vec2(uTime * 0.0065, uTime * 0.0012);
     vec2 Q = P * 0.55 + wind;
     float warp = fbm(Q * 1.7 + 3.1);
@@ -162,13 +198,12 @@ void main(){
 
   // ---- 月亮在海面上的倒影（只有月亮在海上方才有；很淡） ----
   if(seaM > 0.02 && uMoonVis > 0.01){
-    float fw2;
-    vec2 mUV = proj(uMoonDir, fw2);
-    float dx = (uv.x - mUV.x);
-    float belowH = max(uHorizonV - uv.y, 0.0);
+    // 2026/12/16：改用角度算（跟舊照片同樣的寬度和波紋大小）
+    float dx = (azOf(d) - azOf(uMoonDir)) * 0.5;
+    float belowH = max(-elv, 0.0) * 0.889;
     float wdt = 0.008 + belowH * 0.12;
     float streak = exp(-(dx * dx) / (wdt * wdt));
-    float rip = 0.55 + 0.45 * vnoise(vec2(uv.x * 260.0, uv.y * 420.0 + uTime * 0.35));
+    float rip = 0.55 + 0.45 * vnoise(vec2(azOf(d) * 130.0, elv * 373.0 + uTime * 0.35));
     float fall = 1.0 - smoothstep(0.0, 0.075, belowH);
     float refl = streak * rip * fall * seaM * uMoonVis * (uW.z + uW.y * 0.45);
     col += vec3(0.60, 0.68, 0.82) * refl * 0.55;
@@ -189,7 +224,7 @@ void main(){
 `;
 
 /* 建出整個窗外風景。win = { x（窗所在的牆面 x）, z0, z1, y0, y1 }，room = { h }。 */
-export function createOutsideView({ win, roomH, basePath = 'assets/room/outside/', ver = '' }){
+export function createOutsideView({ win, roomH, box = null, basePath = 'assets/room/outside/', ver = '' }){
   const L = new THREE.TextureLoader();
   const load = name => {
     const t = L.load(basePath + name + (ver ? '?v=' + ver : ''));
@@ -199,9 +234,11 @@ export function createOutsideView({ win, roomH, basePath = 'assets/room/outside/
     return t;
   };
   const rad = Math.PI / 180;
+  // 房子盒子（沒傳就用窗推一個保守的）
+  const B = box || { x0: win.x - 0.1, x1: -win.x + 0.1, z0: win.z0 - 3, z1: win.z1 + 3, y1: roomH + 0.15 };
   const U = {
-    tDay: { value: load('sky-day.jpg') }, tDusk: { value: load('sky-dusk.jpg') }, tNight: { value: load('sky-night.jpg') },
-    tMask: { value: load('mask.png') },
+    tDay: { value: load('pano-day.jpg') }, tDusk: { value: load('pano-dusk.jpg') }, tNight: { value: load('pano-night.jpg') },
+    tMask: { value: load('pano-mask.png') },
     uTime: { value: 0 }, uW: { value: new THREE.Vector3(1, 0, 0) }, uDayBright: { value: 1 },
     uSunDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
     uSunVis: { value: 0 }, uMoonVis: { value: 0 },
@@ -209,12 +246,17 @@ export function createOutsideView({ win, roomH, basePath = 'assets/room/outside/
     uWinX: { value: win.x },
     uA0: { value: OUTSIDE.centerAzDeg * rad }, uHalfTan: { value: OUTSIDE.halfTan }, uHorizonV: { value: OUTSIDE.horizonV },
     uCloud: { value: 0.82 },
+    uAzSpan: { value: OUTSIDE.azSpanDeg * rad }, uVSpan: { value: OUTSIDE.vSpanDeg * rad },
+    uElTop: { value: (1 - OUTSIDE.horizonV) * OUTSIDE.vSpanDeg * rad },
+    uZDay: { value: new THREE.Vector3(0.30, 0.53, 0.87) }, uZDusk: { value: new THREE.Vector3(0.0, 0.21, 0.37) }, uZNight: { value: new THREE.Vector3(0.0, 0.018, 0.095) },
+    uBoxMin: { value: new THREE.Vector3(B.x0, -50, B.z0) }, uBoxMax: { value: new THREE.Vector3(B.x1, B.y1, B.z1) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, depthWrite: true });
   const zc = (win.z0 + win.z1) / 2;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(260, 150), mat);   // 2026/12/15 w：板子退遠，跟著放大，邊緣永遠在視野外
-  mesh.rotation.y = Math.PI / 2;
-  mesh.position.set(win.x - OUTSIDE.dist, roomH / 2 + 12, zc);
+  mat.side = THREE.BackSide;
+  // 2026/12/16：包住整間房子的大球（著色器只看視線方向，球多大都一樣，只要比鏡頭軌道大、比 far 小）
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(OUTSIDE.sphereR, 32, 16), mat);
+  mesh.position.set((B.x0 + B.x1) / 2, roomH / 2, (B.z0 + B.z1) / 2);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
 
