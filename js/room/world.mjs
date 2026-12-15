@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zg';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zh';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215zg';
-import { createOutsideView } from './outside.mjs?v=20261215zg';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215zg';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215zh';
+import { createOutsideView } from './outside.mjs?v=20261215zh';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215zh';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215zg';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zg';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261215zh';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zh';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215zg';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215zh';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -61,8 +61,19 @@ const hoverEl = document.getElementById('hover');
    全部程序化（canvas 贴图 + 圆角挤出），零外部模型 ——
    所以不涉及任何素材授权，也不占用她那 33MB 的贴图预算。
    ============================================================ */
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/* 2026/12/15 zh 箱子專用模式（只有網址帶參數才開；加融那邊的預設畫質完全不變）：
+ *   render=0   腦頁面：所有邏輯照跑（指令、走路、狀態、計時、日光），但完全不畫圖；主迴圈改 10 次／秒
+ *   lite=1     快速檢查：低像素比（pr=，預設 0.6）、不抗鋸齒、不畫陰影
+ *   ondemand=1 有變化才畫：走路、鏡頭、燈、衣服、日光、貼圖載入有變才畫，之後再補畫一小段讓頭髮站穩；__requestRender() 強制畫 */
+const _QS = new URLSearchParams(location.search);
+const NO_RENDER = _QS.get('render') === '0';
+const LITE = _QS.get('lite') === '1';
+const ON_DEMAND = _QS.get('ondemand') === '1';
+window.__ROOM_MODE = { NO_RENDER, LITE, ON_DEMAND };
+const renderer = new THREE.WebGLRenderer({ antialias: !LITE });
+renderer.setPixelRatio(LITE ? Math.min(devicePixelRatio, Math.max(0.25, Number(_QS.get('pr')) || 0.6)) : Math.min(devicePixelRatio, 2));
+window.__renderer = renderer;   // 2026/12/15 zh 除錯用：__renderer.info（draw calls、三角形、貼圖數）
+window.__renderInfo = () => ({ ...renderer.info.render, ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : null, pixelRatio: renderer.getPixelRatio(), mode: window.__ROOM_MODE });
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // 有它画面才"像游戏"而不是"像预览"
@@ -72,7 +83,7 @@ renderer.debug.onShaderError = (gl, program, vs, fs) => {
   console.error('[shader] 編譯失敗', gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
   if(REF && REF.wallClock) REF.wallClock.useFallback();
 };
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LITE;   // 2026/12/15 zh lite=1（箱子快速檢查）才關陰影
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -253,7 +264,8 @@ sun.shadow.camera.near = .5;  sun.shadow.camera.far = 14;
 sun.shadow.camera.left = -4;  sun.shadow.camera.right = 4;
 sun.shadow.camera.top = 4;    sun.shadow.camera.bottom = -4;
 sun.shadow.bias = -0.0008;    sun.shadow.normalBias = 0.018;
-sun.shadow.radius = 2.5;
+/* 2026/12/15 zh：原本這裡寫 sun.shadow.radius = 2.5，但 PCFSoftShadowMap 在 r160 根本不讀 radius（只有 PCFShadowMap／VSM 讀），
+ * 那行一直是空轉。現在的柔邊就是 PCFSoft 自己的樣子，為了保住目前的畫面，留 PCFSoft、拿掉空轉那行。 */
 sun.shadow.camera.layers.enable(1);   // 2026/12/15 zf：第 1 層是牆的「只投影替身」，淡出的牆也要擋光
 scene.add(sun, sun.target);
 
@@ -680,7 +692,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zg' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zh' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -1170,7 +1182,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215zg');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215zh');
   });
   async function msManifest(){
     try {
@@ -1185,7 +1197,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zg'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zh'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1739,7 +1751,7 @@ function styleChar(v){
     hemi.intensity = S.hemi ?? 0.70;
     if(typeof sun !== 'undefined'){
       sun.intensity = S.sunI ?? 2.7;
-      sun.shadow.radius = S.shRad ?? 2.5;
+      sun.shadow.radius = S.shRad ?? 2.5;   // 2026/12/15 zh 註：PCFSoftShadowMap 不讀 radius，這行對畫面沒有作用（只留給調參面板）
     }
     if(typeof fill !== 'undefined') fill.intensity = S.fillI ?? 0.62;
     if(typeof bounce !== 'undefined') bounce.intensity = S.bncI ?? 0.55;
@@ -1922,7 +1934,7 @@ function loadChar(desc){
       CHAR.body = null;
     } else {
       vrm = v;
-      VRMUtils.removeUnnecessaryTriangles?.(v.scene);
+      VRMUtils.removeUnnecessaryVertices(v.scene);   // 2026/12/15 zh：原本的 removeUnnecessaryTriangles 在 three-vrm v3 不存在（?. 讓它空轉）；改成真的有的、無損的「拿掉沒用到的頂點」
       VRMUtils.combineSkeletons(v.scene);
       try { fixBody(v, THREE); } catch (e) { console.warn('fixBody', e); }   // 2026/12/15 za 補耳後兩個小洞
       window.__colliderTune = (on = true) => tuneColliders(v, on); setTimeout(() => { try { window.__colliderTuneLog = tuneColliders(v, true); } catch (e) { console.warn('tuneColliders', e); } }, 1500);   // 2026/12/15 za 頭髮碰撞體貼身
@@ -2865,9 +2877,27 @@ PHONE_API = createPhone({ THREE, scene, state, holder, getVrm: () => vrm, nbone,
   perfStop: () => { PERF_API.clear(); PERF_API.PERF.g = null; } });
 window.__PERF = PERF_API.debug;
 
+/* 2026/12/15 zh 有變化才畫（ondemand=1）用的 */
+let _drawTail = 3, _drawSig = '';
+window.__requestRender = (n = 3) => { _drawTail = Math.max(_drawTail, n); };
+{ const LM = THREE.DefaultLoadingManager, prevP = LM.onProgress, prevL = LM.onLoad;
+  LM.onProgress = (...a) => { _drawTail = Math.max(_drawTail, 30); prevP && prevP(...a); };
+  LM.onLoad = (...a) => { _drawTail = Math.max(_drawTail, 30); prevL && prevL(...a); }; }
+function _viewSig(){
+  const e = cam.matrixWorld.elements; let s = '';
+  for (let i = 0; i < 16; i++) s += e[i].toFixed(3) + ',';
+  s += cam.fov.toFixed(2) + '|' + state.pos.x.toFixed(3) + ',' + state.pos.z.toFixed(3) + ',' + state.facing.toFixed(3) + ',' + state.poseName + ',' + (state.phone ? 1 : 0) + (state.phoneRaised ? 1 : 0) + '|';
+  for (const it of (window.__INTS || [])) s += it.on ? 1 : 0;
+  try { s += '|' + (window.__CLOTHES ? window.__CLOTHES.describe() + JSON.stringify(window.__CLOTHES.colors()) : ''); } catch {}
+  return s + '|' + DAY.k.toFixed(3) + '|' + (vrm ? 1 : 0) + '|' + scene.children.length;
+}
 function tick(){
-  requestAnimationFrame(tick);
-  const dt = Math.min(clock.getDelta(), .05);
+  if (NO_RENDER) setTimeout(tick, 100); else requestAnimationFrame(tick);
+  /* 2026/12/15 zh 走路改照真實時間：realDt 是真的過了多久（一次最多補 1 秒，長時間暫停回來不會暴衝），
+   * 位移拆成每段最多 0.05 秒一步一步算，所以畫面再慢她也準時走到。
+   * 其他動畫（彈簧骨、表情、步態）仍用夾在 0.05 的 dt，避免一次跳太大炸開。 */
+  const realDt = Math.min(clock.getDelta(), 1.0);
+  const dt = Math.min(realDt, .05);
   state.t += dt;
 
   /* 这一帧她实际挪了多远——不是按键的速度，是**真的位移**。
@@ -2881,7 +2911,8 @@ function tick(){
   if(vrm){
     // 走位
     if (Math.abs(state.pos.z - FW.z) > 0.10) lastSideZ = state.pos.z;   // 2026/12/15 y
-    if(state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie'){
+    for(let _rem = realDt, _n = 0; _rem > 1e-6 && _n < 40 && state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie'; _n++){
+      const sdt = Math.min(_rem, .05); _rem -= sdt;   // 2026/12/15 zh 分段
       routeDoor();   // 2026/12/15 w
       /* 2026/12/15 y：要穿過門口、但那片只開一半：先把她這邊那片推到全開，推好之前站在門前等 */
       let doorWait = false;
@@ -2896,7 +2927,7 @@ function tick(){
       if(doorWait){
         // 站著等門推到全開
       } else if(dist > 0.015){
-        const sp = Math.min(dist, dt * 0.95);
+        const sp = Math.min(dist, sdt * 0.95);
         state.pos.add(d.normalize().multiplyScalar(sp));
         state.faceWant = Math.atan2(d.x, d.z);
       } else if(state.via && state.via.length){
@@ -2915,7 +2946,7 @@ function tick(){
     let df = state.faceWant - state.facing;
     while(df >  Math.PI) df -= Math.PI*2;
     while(df < -Math.PI) df += Math.PI*2;
-    state.facing += df * Math.min(1, dt*6);
+    state.facing += df * Math.min(1, realDt*6);   // 2026/12/15 zh 轉身也照真實時間
 
     holder.position.set(state.pos.x, state.lift, state.pos.z);
     updateCharLights();
@@ -2963,7 +2994,7 @@ function tick(){
      * 放在 perf 之后——两层都用"记差额、先减再加"，顺序固定才不互相拆台。
      * 速度用**这一帧真的挪了多远**算，不是按键状态：walkTo 那一路没有按键。 */
     const animSpeed = (state.poseName === 'stand' || state.poseName === 'walking')
-      ? Math.min(2.6, dt > 0 ? _prevPos.distanceTo(state.pos) / dt : 0)
+      ? Math.min(2.6, realDt > 0 ? _prevPos.distanceTo(state.pos) / realDt : 0)
       : 0;
     const animOut = ANIM ? ANIM.update(dt, { speed: animSpeed, pose: state.poseName, t: state.t, hold: !!state.phone }) : null;
     /* 落脚那一下的下沉加在这里。不加的话，腿在动、人还是像被一根线吊着滑过去。 */
@@ -2998,7 +3029,15 @@ function tick(){
   }
 
   if(!window.__camLock) window.__camManualTick?.(dt);   // 牆上鏡頭（不管她載好沒都要擺好）
+  if (NO_RENDER) return;                                   // 2026/12/15 zh 腦頁面不畫
+  if (ON_DEMAND) {
+    const sg = _viewSig();
+    if (sg !== _drawSig || state.walking) { _drawSig = sg; _drawTail = Math.max(_drawTail, 24); }
+    if (_drawTail <= 0) return;
+    _drawTail--;
+  }
   renderer.render(scene, cam);
+  window.__frames = (window.__frames || 0) + 1;
 }
 tick();
 
@@ -3245,7 +3284,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261215zg' });
+  const UNI = createUniform({ THREE, ver: '20261215zh' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;

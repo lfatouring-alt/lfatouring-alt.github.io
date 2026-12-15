@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215zg';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215zh';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261215zg';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215zg';
+import { createRegistry } from './js/brain/actions.mjs?v=20261215zh';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215zh';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215zg';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport } from './js/relay.mjs?v=20261215zh';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1397,6 +1397,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
    *         一个卡死的页面救不了自己，只有外面能拉它。
    * 先打一次心跳，否则开机到第一次心跳之间这 30 秒里，"没心跳"看起来像卡死。 */
   function startInbox() {
+    if (STATIC) return;   // 2026/12/15 zh 靜態站沒有 /api：不再白打 /api/in/stream 和 /api/alive 心跳
     try {
       const es = new EventSource('/api/in/stream');
       es.onmessage = e => {
@@ -1512,26 +1513,70 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         percept.observe(worldSnap(), { by: 'none' });     // 重新立基线：这是开机摆放，不是"灯刚被关掉"
         window.__SNAPSHOT_APPLIED = { id: m.id, from, t: m.t, done };
         console.log('[snapshot] 套用（' + from + '）：' + done.join(' '));
-        if (STATIC) await relayResult(m.id, { ok: true, snapshot: from, done, state: actState() });
       } catch (err) {
         console.warn('[snapshot] 套用失败（房间照默认）：' + ((err && err.message) || err));
-        if (STATIC) await relayResult(m.id, { ok: false, snapshot: from, message: String((err && err.message) || err) });
       }
     }
+    /* ---- 2026/12/15 zh 傳送與回報（加融 21:36 定案）----
+     * 完整狀態：回報、本機存檔、自動快照都用同一份，欄位名字和快照一樣，所以可以直接拿去套。 */
+    const VIEWER = (window.__ROOM_MODE && window.__ROOM_MODE.NO_RENDER) ? 'box-brain' : 'viewer';
+    function fullState() {
+      const S = window.__state || {}, ints = window.__INTS || [];
+      const on = l => { const it = ints.find(i => i.label === l); return it ? !!it.on : null; };
+      const di = ints.find(i => i.label === '阳台门');
+      const P = window.__phone, C = window.__CLOTHES;
+      const pose = S.poseName || null;
+      const f = typeof S.facing === 'number' ? S.facing : 0;
+      return {
+        x: S.pos ? +S.pos.x.toFixed(3) : null, z: S.pos ? +S.pos.z.toFixed(3) : null,
+        facing: +f.toFixed(4), facing_deg: Math.round(Math.atan2(Math.sin(f), Math.cos(f)) * 180 / Math.PI),
+        pose, walking: !!S.walking || !!S.pending,
+        lamps: { 1: on('顶灯'), 2: on('台灯'), 3: on('落地灯'), 4: on('扶手灯') },
+        monitor: on('电脑屏幕'), curtain: on('窗帘') ? 'open' : 'closed',
+        balconyDoor: di && di.door ? di.door.state() : (on('阳台门') ? 'open' : 'closed'),
+        outfit: C && C.outfit ? C.outfit() : null, outfitColors: C && C.colors ? C.colors() : null, clothes: C && C.state ? C.state() : null,
+        phone: P && P.holding ? (P.holding() ? 'held' : 'parked') : null,
+        phoneRaised: P && P.raised ? P.raised() : null, phoneScreen: P && P.screenOn ? !!P.screenOn() : null,
+        furniture: ({ desk: 'desk', sit: 'chair', lie: 'bed' })[pose] || null,
+        near: window.__near ? ((window.__near() || {}).label || null) : null,
+      };
+    }
+    window.__fullState = fullState;
+
+    /* 本機存檔：站定時每 4 秒、每次回報後、關頁時存；開頁時跟 ntfy 快照比，誰新用誰（reload 不瞬移）。 */
+    const LS_KEY = 'liora.room.state.v1';
+    let canSave = false;
+    function saveLocal() {
+      if (!canSave) return;
+      try { const st = fullState(); if (st.walking || st.x == null || !window.__vrm) return; localStorage.setItem(LS_KEY, JSON.stringify({ t: Date.now(), state: st })); } catch {}
+    }
+    function readLocal() { try { const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); return o && typeof o.t === 'number' && o.state ? o : null; } catch { return null; } }
+    setInterval(saveLocal, 4000);
+    addEventListener('pagehide', saveLocal);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
+    setTimeout(() => { canSave = true; }, 90000);   // 保險：開頁 90 秒後就算沒等到快照也開始存
+    function onSnap(m, from) {
+      if (from === 'backlog') {
+        const loc = readLocal();
+        if (loc && (!m || loc.t > m.t)) { m = { id: 'local-' + loc.t, t: loc.t, state: loc.state }; from = 'local'; }
+        if (!m) { canSave = true; return; }
+        return applySnapshot(m, from).finally(() => { canSave = true; });
+      }
+      if (m && m.state && m.state.auto) return;   // 自動快照是給之後才打開的頁面用的；開著的頁面自己做過同一串動作，不重套（不瞬移）
+      return applySnapshot(m, from);
+    }
+
     let es;
     try { es = STATIC ? startRelay() : new EventSource('/api/act/stream'); } catch (e) {
       console.warn('[act] 订阅不上（外面派不动手，她自己还照常）：' + e.message);
       return;
     }
-    if (STATIC) es.onsnapshot = applySnapshot;
-    es.onmessage = async e => {
-      let m;
-      try { m = JSON.parse(e.data); } catch { return; }
-      if (m.type !== 'act') return;
+    if (STATIC) es.onsnapshot = onSnap;
+    const zzz = ms => new Promise(r => setTimeout(r, ms));
+    async function runAct(m) {
       let out;
       try {
-        /* 三个以 __ 开头的是**端口的自省**，不是动作：读状态、列动作、让她开口。
-         * 它们不进注册表，因为注册表里每一条都要过窗口和归属；这三个不改变世界。 */
+        /* 三个以 __ 开头的是**端口的自省**，不是动作：读状态、列动作、让她开口。 */
         out = m.name === '__state' ? actState()
           : m.name === '__actions' ? { ok: true, actions: R.toProtocol(), text: R.describeAll() }
           : m.name === '__speak' ? loop.executor.speak(String((m.args || {}).text || ''))
@@ -1539,13 +1584,30 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
       } catch (err) {
         out = { ok: false, reason: 'threw', message: String((err && err.message) || err) };
       }
-      try {
-        if (STATIC) await relayResult(m.id, out);
-        else await fetch('/api/act/result', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: m.id, result: out }),
-        });
-      } catch { /* 服务端那边有超时，不会一直等；这里再抛就是他没收到 */ }
+      if (!STATIC) {
+        try { await fetch('/api/act/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.id, result: out }) }); } catch {}
+        return;
+      }
+      /* 走路要等真的走完、轉身要等轉好才回報（最多 90 秒） */
+      for (let i = 0; i < 900; i++) {
+        const S = window.__state || {};
+        let df = (S.faceWant ?? S.facing ?? 0) - (S.facing ?? 0); df = Math.atan2(Math.sin(df), Math.cos(df));
+        if (!S.walking && !S.pending && Math.abs(df) < 0.03) break;
+        await zzz(100);
+      }
+      await zzz(150);
+      saveLocal();
+      const okk = !(out && out.ok === false);
+      const note = out && (out.text || out.message || out.reason);
+      await relayReport({ n: m.nonce || null, id: m.id, a: m.name, ok: okk, err: okk ? null : String(note || 'failed').slice(0, 300),
+        r: okk && note ? String(note).slice(0, 300) : undefined, v: VIEWER, at: Date.now(), st: fullState() });
+    }
+    let chain = Promise.resolve();
+    es.onmessage = e => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type !== 'act') return;
+      chain = chain.then(() => runAct(m)).catch(() => {});   // 一個一個做，不互相蓋掉
     };
     window.__ACT_ES = es;
     /* 探针用：不走服务端，直接验一次注册表能不能调。 */
