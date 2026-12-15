@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND } from './spec.mjs?v=20261216h';
+import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216i';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -63,14 +63,14 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     const len = new THREE.Box3().setFromObject(obj).getSize(V()).z;
     k = PHONE.height / (len > 0.001 ? len : 0.1476);
     ready = true;
-    if (state.phone) toHand(); else park();
+    if (state.phone) toHand(); else if (parkSpot === 'bedside') parkBedside(); else park();
   }, undefined, e => console.warn('[phone] 手機載不進來（其他照常）：' + (e?.message || e)));
 
   /* 手機螢幕：模型原本螢幕上有四塊彩色的小方塊（桌布圖示），蓋上一片貼圖平面。
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216h', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216i', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -125,6 +125,20 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   }
 
   /* 拿在右手：背面貼掌心，長邊順著手指，螢幕朝掌心那面的外側（-y） */
+  /* 2026/12/16 i 收在床頭扇形檯面的手機槽：直立、往牆角後仰 phoneTilt、背面朝牆角，底邊落在槽底。 */
+  let parkSpot = 'desk';
+  function parkBedside() {
+    const spot = scene.getObjectByName('bedsidePhoneSpot');
+    if (!spot) { parkSpot = 'desk'; return park(); }
+    obj.visible = true;
+    const t = BEDSIDE.phoneTilt;
+    spot.add(obj);
+    obj.scale.setScalar(k);
+    obj.rotation.set(t - Math.PI / 2, 0, 0);   // 長邊 +z 朝上再往 -z（牆角）倒 t；螢幕 +y 朝房間
+    const half = 0.0099 * k / 2;                   // 手機厚度一半
+    obj.position.set(0, (PHONE.height / 2) * Math.cos(t) + half * Math.sin(t) + 0.0004, half * Math.cos(t) - 0.001);
+  }
+
   function toHand() {
     const hand = nbone('rightHand');
     if (!obj || !hand) return;
@@ -222,7 +236,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
       if (base) for (const n in base) nbone(n)?.rotation.set(base[n][0], base[n][1], base[n][2]);
       const A = animApplied(); for (const n of HELD_BONES) A?.delete(n);
       const hd = nbone('head'); if (hd && headBase) hd.rotation.copy(headBase);
-      neck(false); eyes(false); up = false; park();
+      neck(false); eyes(false); up = false; parkSpot = 'desk'; park();
       if (state.ik === 'desk') state.ikDirty = true;   // 書桌前：手放回桌面那套 IK 重算一次
     }
     return { ok: true };
@@ -282,7 +296,9 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
   const tickAll = (...a) => { tickScreen(); return tick(...a); };
   return {
     tick: tickAll, onPose,
-    api: { set: setPhone, setRaised, raised: () => (state.phone ? up : null), holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
+    api: { parkAt: (where) => { parkSpot = where === 'bedside' ? 'bedside' : 'desk'; if (!state.phone) { if (parkSpot === 'bedside') parkBedside(); else park(); } return parkSpot; },
+      parkedAt: () => (state.phone ? null : parkSpot),
+      set: setPhone, setRaised, raised: () => (state.phone ? up : null), holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
       setScreen, screenOn: () => screen.on, screenReady: () => screen.ready },
   };
 }

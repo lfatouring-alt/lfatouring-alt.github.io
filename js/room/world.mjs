@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216h';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216i';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216h';
-import { createOutsideView } from './outside.mjs?v=20261216h';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216h';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216i';
+import { createOutsideView } from './outside.mjs?v=20261216i';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216i';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216h';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216h';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216i';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216i';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216h';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216i';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -704,7 +704,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216h',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216i',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -1125,6 +1125,129 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   reg(g, '床', '点一下躺上去', V3(BED.x, 0, BED.z + BED.l/2 + 0.34), 0, 'lie');
 }
 
+
+/* ---- 2026/12/16 i 床頭左邊牆角：白色大理石扇形檯面（加融：「枕頭旁邊的高度增加一個扇形檯面，下面完全沒有東西」「白色大理石的」）----
+ * 四分之一圓，直角塞進左牆和後牆的交角（lx, dz），圓弧朝房間，半徑 BEDSIDE.r。下面全空、沒有腳沒有櫃：暗鐵件藏在牆裡，不畫。
+ * 檯面靠弧邊挖一道淺手機槽（上層薄板挖弧形孔、下層當槽底），手機斜靠在槽裡、背面朝牆角。 */
+{
+  const BS = BEDSIDE, R = BS.r, B = BS.bevel, T = BS.t, GD = BS.groove.depth;
+  const CX = lx, CZ = dz;
+  // 白色大理石：暖白底、淡灰雲霧、幾條淡灰細紋帶分岔，細顆粒；拋光但不鏡面
+  const marbleTex = cvsTex(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#f1efeb'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 190;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      const dark = Math.random() < 0.55;
+      gr.addColorStop(0, dark ? 'rgba(176,176,180,.10)' : 'rgba(255,255,253,.16)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    const vein = (x, y, ang, len, wd, al, depth) => {
+      let px = x, py = y, a = ang;
+      g.strokeStyle = 'rgba(128,130,136,' + al.toFixed(3) + ')';
+      g.lineWidth = wd; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(px, py);
+      const steps = 14, seg = len / steps;
+      for (let i = 0; i < steps; i++) {
+        a += (Math.random() - 0.5) * 0.55;
+        const nx = px + Math.cos(a) * seg, ny = py + Math.sin(a) * seg;
+        g.quadraticCurveTo(px + Math.cos(a + 0.3) * seg * 0.5, py + Math.sin(a - 0.3) * seg * 0.5, nx, ny);
+        if (depth < 2 && Math.random() < 0.22) vein(nx, ny, a + (Math.random() < 0.5 ? 0.8 : -0.8), len * 0.35, wd * 0.55, al * 0.6, depth + 1);
+        px = nx; py = ny;
+      }
+      g.stroke();
+      // 紋路旁的淡暈
+      g.strokeStyle = 'rgba(160,162,168,' + (al * 0.25).toFixed(3) + ')'; g.lineWidth = wd * 4; g.stroke();
+    };
+    for (let i = 0; i < 7; i++) vein(Math.random() * w, Math.random() * h, Math.random() * Math.PI * 2, 380 + Math.random() * 520, 1.2 + Math.random() * 1.6, 0.20 + Math.random() * 0.16, 0);
+    for (let i = 0; i < 14; i++) vein(Math.random() * w, Math.random() * h, Math.random() * Math.PI * 2, 120 + Math.random() * 220, 0.6 + Math.random() * 0.6, 0.10 + Math.random() * 0.10, 1);
+    for (let i = 0; i < 9000; i++) {
+      const v = Math.random() < 0.5 ? 120 : 255;
+      g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (Math.random() * 0.05).toFixed(3) + ')';
+      g.fillRect(Math.random() * w, Math.random() * h, 1.2, 1.2);
+    }
+  });
+  const marble = new THREE.MeshPhysicalMaterial({ map: marbleTex, roughness: 0.30, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.18 });
+  const marbleSide = marble;   // 同一塊石頭，側面也吃同一張紋理
+
+  // 扇形輪廓（局部：牆角在原點，+x 沿後牆往右，+y 沿左牆往房間）
+  const E = 0.006;   // 往牆裡多塞一點，不留縫
+  const mir = (sh) => {   // 輪廓 y 取負：配合 rotateX(-90°)，形狀 +y 才會落在世界 +z，而且不翻面、法線正確
+    const pts = sh.getPoints(160).map(p => new THREE.Vector2(p.x, -p.y));
+    const out = new THREE.Shape(pts);
+    for (const h of sh.holes) out.holes.push(new THREE.Path(h.getPoints(120).map(p => new THREE.Vector2(p.x, -p.y))));
+    return out;
+  };
+  const sector = () => {
+    const s = new THREE.Shape();
+    s.moveTo(-E, -E); s.lineTo(R, -E); s.lineTo(R, 0);
+    s.absarc(0, 0, R, 0, Math.PI / 2, false);
+    s.lineTo(-E, R); s.lineTo(-E, -E);
+    return s;
+  };
+  const place = (geo, yBottom) => {
+    geo.rotateX(-Math.PI / 2);           // 形狀 +y → 世界 -z，所以輪廓的 y 先取負（下面鏡像）；擠出往上（+y），頂面法線朝上
+    geo.translate(0, yBottom, 0);
+    const p = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.62 + 0.13, p.getZ(i) / 0.62 + 0.37);   // 紋理一張約 0.62，紋路大小像真石板
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, marbleSide);
+    m.position.set(CX, 0, CZ);
+    m.castShadow = true; m.receiveShadow = false;   // 左後牆角在窗簾與牆的陰影裡，白色大理石會變成深灰；不收陰影，保留白色大理石的樣子
+    scene.add(m);
+    return m;
+  };
+  const bev = { bevelEnabled: true, bevelThickness: B, bevelSize: B, bevelSegments: 3, curveSegments: 40 };
+  // 下層：槽底以下整塊
+  const lowerH = T - GD;
+  place(new THREE.ExtrudeGeometry(mir(sector()), { depth: lowerH - 2 * B, ...bev }), BS.top - T + B);
+  // 上層：薄板挖弧形手機槽
+  const top = sector();
+  const G = BS.groove, ro = G.rc + G.w / 2, ri = G.rc - G.w / 2, cap = G.w / 2;
+  const P = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+  const hole = new THREE.Path();
+  hole.moveTo(...P(ro, G.a0));
+  hole.absarc(0, 0, ro, G.a0, G.a1, false);
+  const [ex, ey] = P(G.rc, G.a1);
+  hole.absarc(ex, ey, cap, G.a1, G.a1 + Math.PI, false);          // 尾端圓頭
+  hole.absarc(0, 0, ri, G.a1, G.a0, true);
+  const [sx, sy] = P(G.rc, G.a0);
+  hole.absarc(sx, sy, cap, G.a0 + Math.PI, G.a0 + 2 * Math.PI, false);   // 起端圓頭
+  top.holes.push(hole);
+  const tb = 0.0012;
+  place(new THREE.ExtrudeGeometry(mir(top), { depth: GD - 2 * tb, bevelEnabled: true, bevelThickness: tb, bevelSize: tb, bevelSegments: 2, curveSegments: 40 }), BS.top - GD + tb);
+
+  // 手機停放點「床邊」：在槽中央，手機背面朝牆角（局部 +z 指向牆角）
+  const spot = new THREE.Group(); spot.name = 'bedsidePhoneSpot';
+  const pr = G.rc - G.w / 2 + 0.002;
+  spot.position.set(CX + pr * Math.SQRT1_2, BS.top - GD, CZ + pr * Math.SQRT1_2);
+  spot.rotation.y = Math.PI + Math.PI / 4;    // 局部 +z 朝牆角（-x, -z）
+  scene.add(spot);
+
+  // 影子：地上一塊淡淡的扇形落影（偏離牆角一點），牆角兩面牆在檯面下緣各一條接觸暗影，看起來是浮著但有重量
+  const fanGeo = (r, a0 = 0, a1 = Math.PI / 2) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, r, a0, a1, false); s.lineTo(0, 0); const g = new THREE.ShapeGeometry(s, 32); g.rotateX(Math.PI / 2); return g; };
+  const floorSh = new THREE.Mesh(fanGeo(R + 0.10), new THREE.MeshBasicMaterial({ color: 0x3a2616, transparent: true, opacity: 0.16, depthWrite: false }));
+  floorSh.position.set(CX + 0.03, 0.0065, CZ + 0.03); floorSh.renderOrder = 1; scene.add(floorSh);
+  const floorSh2 = new THREE.Mesh(fanGeo(R * 0.8), new THREE.MeshBasicMaterial({ color: 0x3a2616, transparent: true, opacity: 0.12, depthWrite: false }));
+  floorSh2.position.set(CX + 0.015, 0.0068, CZ + 0.015); floorSh2.renderOrder = 1; scene.add(floorSh2);
+  // 檯面正下方的接觸暗影（緊貼輪廓、較深）
+  const under = new THREE.Mesh(fanGeo(R + 0.012), new THREE.MeshBasicMaterial({ color: 0x2e2016, transparent: true, opacity: 0.20, depthWrite: false }));
+  under.position.set(CX + 0.002, 0.0071, CZ + 0.002); under.renderOrder = 1; scene.add(under);
+  // 牆面接觸暗影：從檯面下緣往下淡出
+  const wc = document.createElement('canvas'); wc.width = 4; wc.height = 64;
+  { const c = wc.getContext('2d'); const gr = c.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, 'rgba(46,32,22,.34)'); gr.addColorStop(1, 'rgba(46,32,22,0)'); c.fillStyle = gr; c.fillRect(0, 0, 4, 64); }
+  const wtex = new THREE.CanvasTexture(wc);
+  const wmat = new THREE.MeshBasicMaterial({ map: wtex, transparent: true, depthWrite: false });
+  const yb = BS.top - T, wh = 0.16;
+  const wBack = new THREE.Mesh(new THREE.PlaneGeometry(R + 0.01, wh), wmat);
+  wBack.position.set(CX + (R + 0.01) / 2, yb - wh / 2 + 0.004, CZ + 0.0015); scene.add(wBack);
+  const wLeft = new THREE.Mesh(new THREE.PlaneGeometry(R + 0.01, wh), wmat);
+  wLeft.rotation.y = Math.PI / 2;
+  wLeft.position.set(CX + 0.0015, yb - wh / 2 + 0.004, CZ + (R + 0.01) / 2); scene.add(wLeft);
+}
+
 /* ---- 椅子：白漆椅圈 + 灰粉坐垫 ---- */
 {
   const g = new THREE.Group();
@@ -1203,7 +1326,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216h');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216i');
   });
   async function msManifest(){
     try {
@@ -1218,7 +1341,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216h'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216i'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1488,7 +1611,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216h';
+  const FRAME_VER = '?v=20261216i';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -1535,6 +1658,23 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
     const wc = createWallClock(THREE, renderer);
     wc.group.position.set(CLOCK.x, CLOCK.y, dz + 0.03);   // 2026/12/16：離門框遠一點、跟著變高的牆一起升高（見 CLOCK）
     wc.group.scale.setScalar(1.5);
+    /* 2026/12/16 i：加融要掛鐘直徑放大到約 1.3 倍，但外框寬度和厚度維持原本絕對尺寸。
+     * 錶殼（車床旋轉體）和背板：每個點的半徑往外加同一個量 D（局部 0.0920×0.3），剖面寬厚不變、z 不動；
+     * 錶盤、日月窗、刻度、指針：在 xy 放大，讓錶盤外緣跟著新的內圈（0.0744 + D），z 厚度不變。外徑 0.276 → 0.3588。 */
+    {
+      const D = 0.0920 * 0.3, FK = (0.0744 + D) / 0.0744;
+      for (const ch of wc.group.children) {
+        const g = ch.geometry;
+        if (g && (g.type === 'LatheGeometry' || (g.type === 'CircleGeometry' && ch.position.z < -0.01))) {
+          const p = g.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y);
+            if (r > 1e-6) { const nr = r + D; p.setXY(i, x * nr / r, y * nr / r); }
+          }
+          p.needsUpdate = true; g.computeVertexNormals(); if (g.boundingSphere) g.computeBoundingSphere();
+        } else { ch.scale.x *= FK; ch.scale.y *= FK; }
+      }
+    }
     scene.add(wc.group);
     REF.wallClock = wc;
     window.__wallclock = wc;
@@ -3346,7 +3486,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216h' });
+  const UNI = createUniform({ THREE, ver: '20261216i' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
@@ -3497,6 +3637,7 @@ window.__walk = walkTo;
     { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
     { name: '椅子', x0: CHAIR.x - 0.23, x1: CHAIR.x + 0.23, z0: CHAIR.z - 0.23, z1: CHAIR.z + 0.23 },
     { name: '衣櫃', x0: WARD.x - WARD.w/2 - 0.02, x1: WARD.x + WARD.w/2 + 0.02, z0: WZ - 0.18, z1: WZ + 0.18 },
+    { name: '床頭扇形檯面', x0: lx, x1: lx + BEDSIDE.r, z0: dz, z1: dz + BEDSIDE.r },   // 2026/12/16 i
     { name: '落地燈', x0: -1.62 - SHIFT - 0.17, x1: -1.62 - SHIFT + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
@@ -3558,6 +3699,7 @@ window.__walk = walkTo;
       { name: '門（後牆）', x: DOOR.x, z: ZC - ROOM.d / 2 },
       { name: '牆上開關（門旁）', x: SWITCH.x, z: ZC - ROOM.d / 2 },
       { name: '吸頂燈', x: 0, z: ZC0 },
+      { name: '床頭扇形檯面（床邊手機位）', x: lx + BEDSIDE.groove.rc * Math.SQRT1_2, z: dz + BEDSIDE.groove.rc * Math.SQRT1_2 },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
       { name: '陽台拉門（前片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.front] + '、後片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.back] + '）', x: lx - WALL_T / 2, z: FW.z },
       { name: '扶手燈開關（拉門旁牆上）', x: lx, z: RSW.z },

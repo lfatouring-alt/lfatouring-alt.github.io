@@ -92,3 +92,10 @@ export const WARD = { w: 0.99, d: 0.33, h: 1.385, x: ROOM_W0/2 + WIDEN/2 - 0.03 
  * stand：她站在牆前 0.40 公尺開關前面；面向牆（背對鏡頭）。 */
 export const CEIL = { d: 0.607, h: 0.103 };
 export const SWITCH = { x: DOOR.x + DOOR.w/2 + 0.0465 + 0.06 + 0.06, y: 0.785, w: 0.12, h: 0.12, stand: 0.40 };
+
+/* 2026/12/16 i：加融「在你枕頭旁邊的高度增加一個扇形檯面，下面完全沒有東西」「寫個位子放手機」「白色大理石的」。
+ * 床頭左邊、後牆和左牆的交角：四分之一圓，直角塞進牆角。世界座標由左牆內面 lx = -ROOM.w/2、後牆內面 dz = ZC − ROOM.d/2 算。
+ * top：枕頭 rbox 高 0.10、中心 0.355 → 枕頭頂 0.405；檯面頂 0.45（高約 5 公分，體感約 53 公分）。 */
+export const BEDSIDE = { r: 0.36, t: 0.028, top: 0.45, bevel: 0.003,
+  groove: { rc: 0.300, w: 0.020, depth: 0.0045, a0: 27 * Math.PI / 180, a1: 63 * Math.PI / 180 },
+  phoneTilt: 15 * Math.PI / 180 };

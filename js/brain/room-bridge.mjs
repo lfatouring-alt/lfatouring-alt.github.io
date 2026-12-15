@@ -479,8 +479,26 @@ export function attachRoom(win, { registry } = {}) {
       name: 'put_phone_away',
       description: '把手機收起來（放回桌上的手機架）',
       intent: '收起手機',
-      run: () => {
+      run: (w, args = {}) => {
         const P = win.__phone;
+        const sp = args && args.spot !== undefined ? String(args.spot) : '';
+        const bedside = ['bedside', '床邊', '床头', '床頭', '扇形檯面', '檯面'].includes(sp);
+        if (sp && !bedside && !['desk', '桌上', '手機架'].includes(sp)) return { ok: false, reason: 'no_such_spot', by: 'room', message: '沒有這個放手機的地方。可以用：bedside（床邊扇形檯面）、desk（桌上手機架）' };
+        if (bedside) {
+          /* 2026/12/16 i：放到床頭左邊牆角的扇形檯面。要在床上（躺著）或床頭左側 1.0 內，不能隔空放。 */
+          const S = win.__state, N = win.__NAV;
+          const shelf = N && N.items ? N.items().find(i => i.name.startsWith('床頭扇形檯面')) : null;
+          const onBed = S.poseName === 'lie';
+          const d = shelf ? Math.hypot(S.pos.x - shelf.x, S.pos.z - shelf.z) : 99;
+          if (!onBed && d > 1.0) return { ok: false, reason: 'too_far', by: 'room', message: '離床頭左邊的扇形檯面太遠（' + d.toFixed(2) + '），要先走到床邊或躺到床上才能把手機放上去' };
+          if (!P || !P.holding()) {
+            if (P && P.parkedAt && P.parkedAt() === 'bedside') return { ok: true, effect: '手機本來就放在床邊扇形檯面上' };
+            return { ok: true, effect: '手上本來就沒拿手機' };
+          }
+          P.set(false);
+          if (P.parkAt) P.parkAt('bedside');
+          return { ok: true, effect: '把手機放到床邊的扇形檯面上了' };
+        }
         if (!P || !P.holding()) return { ok: true, effect: '手上本來就沒拿手機' };
         P.set(false);
         return { ok: true, effect: '把手機收回手機架了' };
