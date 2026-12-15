@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216a';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216b';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216a';
-import { createOutsideView } from './outside.mjs?v=20261216a';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216a';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216b';
+import { createOutsideView } from './outside.mjs?v=20261216b';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216b';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216a';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216a';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216b';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216b';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216a';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216b';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -476,13 +476,13 @@ function createStarlightSwitch(){
   [0.030, -0.030].forEach(y => add(dg, A.dotM, 0, y, KT / 2 + 0.0001, key));
   // 夜光：翹高那側（+x）長邊的橘色光帶，頂面一條＋側面一條
   const indM = new THREE.MeshBasicMaterial({ color: 0xff8a2e, toneMapped: false });
-  const stripTop = add(new THREE.PlaneGeometry(0.0011, 0.082), indM, KW / 2 - 0.0013, 0, KT / 2 + 0.00025, key);
+  const stripTop = add(new THREE.PlaneGeometry(0.0022, 0.082), indM, KW / 2 - 0.0019, 0, KT / 2 + 0.00025, key);   // 2026/12/16：光帶 1.1 → 2.2 mm，遠看也看得出是一條光
   const sideG = new THREE.PlaneGeometry(KT * 0.8, 0.084); sideG.rotateY(Math.PI / 2);
   const stripSide = add(sideG, indM, KW / 2 + KB + 0.00012, 0, 0, key);
   [stripTop, stripSide].forEach(m => { m.castShadow = false; m.receiveShadow = false; });
   // 光暈：灑在面板上、靠翹高那側的長邊（按鍵翹起來會把裡面的光擋住，所以只會漏在面板上）
   const haloM = new THREE.MeshBasicMaterial({ map: A.haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const halo = add(new THREE.PlaneGeometry(0.0125, 0.088), haloM, OW / 2 + 0.0125 / 2 + 0.0004, 0, PD + 0.0005); halo.castShadow = false; halo.receiveShadow = false;
+  const halo = add(new THREE.PlaneGeometry(0.0070, 0.088), haloM, OW / 2 + 0.0070 / 2 + 0.0004, 0, PD + 0.0005);   // 2026/12/16：光暈 12.5 → 7 mm，不再糊成一片 halo.castShadow = false; halo.receiveShadow = false;
   halo.renderOrder = 2;
   const TILT = 0.105, IND_ON = new THREE.Color(0xff8a2e);
   key.rotation.y = -TILT;
@@ -692,7 +692,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216a',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216b',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -1183,7 +1183,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216a');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216b');
   });
   async function msManifest(){
     try {
@@ -1198,7 +1198,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216a'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216b'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1393,7 +1393,7 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
     difM.emissiveIntensity = 1.25 * e;
     woodM.emissiveIntensity = 0.22 * e;
     const dark = 1 - 0.7 * DAY.k;                             // 白天房間亮，夜光幾乎看不見；天黑才明顯
-    starC.update(e > 0.5, (1 - e) * dark, 0.40 + 0.50 * DAY.k + 0.25 * e, 0.25);   // 蹺蹺板翹向、橘色光帶、金屬反射亮度
+    starC.update(e > 0.5, (1 - e) * dark, 0.10 + 0.80 * DAY.k + 0.25 * e, 0.25);   // 2026/12/16：夜裡金屬反射 0.40 → 0.10，按鍵不再整片亮得像在發光   // 蹺蹺板翹向、橘色光帶、金屬反射亮度
   };
   REF.ceilUpdate(1);
   scene.add(pg);
@@ -2816,7 +2816,7 @@ function animateInts(dt){
     const tr = REF.railOn ? RAIL_I : 0;
     RG.uRail.value += (tr - RG.uRail.value) * k;
     if (!REF.railOn && RG.uRail.value < 1e-4) RG.uRail.value = 0;
-    if (REF.railSw) REF.railSw.update(REF.railOn, REF.railOn ? 0 : (1 - 0.7 * DAY.k), 0.40 + 0.50 * DAY.k + 0.25 * Math.min(1, RG.uRail.value / RAIL_I), 0.25);   // 2026/12/15 zg 星光開關：蹺蹺板翹向、夜光、反射亮度
+    if (REF.railSw) REF.railSw.update(REF.railOn, REF.railOn ? 0 : (1 - 0.7 * DAY.k), 0.10 + 0.80 * DAY.k + 0.25 * Math.min(1, RG.uRail.value / RAIL_I), 0.25);   // 2026/12/16：同上   // 2026/12/15 zg 星光開關：蹺蹺板翹向、夜光、反射亮度
   }
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
@@ -3285,7 +3285,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216a' });
+  const UNI = createUniform({ THREE, ver: '20261216b' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
