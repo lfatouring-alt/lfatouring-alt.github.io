@@ -44,9 +44,15 @@ export const SHIFT = WIDEN / 2;            // 左右牆各外推
 export const STEP = 1.15 / 2;              // 她的一步
 export const BACK_PUSH = 2 * STEP;         // 後牆往後推
 export const ROOM_D0 = 3.2;
-export const Z_FRONT = ROOM_D0 / 2;        // 前緣 z（不動）= 1.6
-export const ROOM = { w: ROOM_W0 + WIDEN, d: ROOM_D0 + BACK_PUSH, h: 2.05 };
+/* 2026/12/16：加融「房間往鏡頭這邊（前面）再延伸 2 步」。前緣 z 1.6 → 1.6 + 2 步 = 2.75；後牆不動（內面 z = -2.75），
+ * 所以房間深 4.35 → 5.5，中心 ZC -0.575 → 0。家具、門、開關、落地窗都在世界座標，一個都沒動；
+ * Z_FRONT0／ZC0 是「延伸前」的前緣和中心，給不能跟著動的東西（盆栽、吸頂燈、預設鏡頭算法）用。 */
+export const FRONT_PUSH = 2 * STEP;        // 前牆往前推
+export const Z_FRONT0 = ROOM_D0 / 2;       // 延伸前的前緣 = 1.6
+export const Z_FRONT = Z_FRONT0 + FRONT_PUSH;   // 前牆內面 z = 2.75
+export const ROOM = { w: ROOM_W0 + WIDEN, d: ROOM_D0 + BACK_PUSH + FRONT_PUSH, h: 2.05 };
 export const ZC = Z_FRONT - ROOM.d / 2;    // 房間中心 z
+export const ZC0 = Z_FRONT0 - (ROOM_D0 + BACK_PUSH) / 2;   // 延伸前的房間中心 = -0.575
 export const BED_GAP0 = 0.03;              // 床左邊原本離左牆的距離
 export const BED_MOVE = STEP - BED_GAP0;   // 床往右移
 

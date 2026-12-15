@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216c';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216d';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216c';
-import { createOutsideView } from './outside.mjs?v=20261216c';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216c';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216d';
+import { createOutsideView } from './outside.mjs?v=20261216d';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216d';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216c';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216c';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216d';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216d';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216c';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216d';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -93,8 +93,8 @@ scene.background = new THREE.Color(0xe8d9c6);
 scene.fog = new THREE.Fog(0xe8d9c6, 8, 18);
 
 const cam = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, 0.05, 60);
-cam.position.set(0, 1.34, 3.35);
-cam.lookAt(0.05, 0.62, -0.35);
+cam.position.set(0, 1.34, 3.35 + FRONT_PUSH);   // 2026/12/16：前牆往前推 2 步，預設鏡頭跟著往前
+cam.lookAt(0.05, 0.62, -0.35 + FRONT_PUSH);
 
 /* 宣传机位。
    参考片里"好看"的从来不是全景，是 3/4 特写：相机退到 1.2 米、镜头收到 30°，
@@ -256,8 +256,8 @@ const hemi = new THREE.HemisphereLight(0xfff7ee, 0x6b6158, 0.70);
 scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(0xffc98f, 2.7);
-sun.position.set(-4.6 - SHIFT, 2.9, 1.05);          // 2026/12/15 s：左牆外推 SHIFT，太陽跟著外推，光束穿過窗的角度和位置跟以前一樣
-sun.target.position.set(0.75 - SHIFT, 0.30, -0.65);
+sun.position.set(-4.6 - SHIFT, 2.9, 1.05 + (ZC - ZC0));          // 2026/12/15 s：左牆外推 SHIFT，太陽跟著外推，光束穿過窗的角度和位置跟以前一樣
+sun.target.position.set(0.75 - SHIFT, 0.30, -0.65 + (ZC - ZC0));   // 2026/12/16：房間往前延伸，陰影鏡頭的範圍跟房間中心一起平移（光的方向不變，窗口進來的光束完全一樣）
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = .5;  sun.shadow.camera.far = 14;
@@ -523,6 +523,7 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), M.floor);
 floor.rotation.x = -Math.PI/2;
 floor.position.z = ZC;   // 2026/12/15 t：後牆往後推，前緣不動，地板中心跟著房間中心
 floor.receiveShadow = true;
+TEX.floor.offset.y = (1 - (FRONT_PUSH % 1)) % 1;   // 2026/12/16：前緣往前 1.15，木板縫的相位補回去，地板縫跟延伸前同一條線
 scene.add(floor);
 
 const dz = ZC - ROOM.d/2;      // 后墙内表面 z（2026/12/15 t：= 1.6 − ROOM.d）
@@ -577,6 +578,16 @@ function wallBox(w, h, d, x, y, z, mat){
   return m;
 }
 wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, dz - 0.05, M.wall);
+/* 2026/12/16 漏光檢查：側牆只到後牆內面 dz，後牆只有房間那麼寬，所以後面兩個外角各有一根 10 × 10 公分的洞（陽光會斜斜漏進來）；
+ * 補四根轉角柱（後兩個＋新前牆的兩個）。柱子照牆的規則：x 在右邊的跟著右牆淡出，左邊的永遠實牆。 */
+[-1, 1].forEach(sx => {
+  wallBox(0.1, ROOM.h, 0.1, sx * (ROOM.w/2 + 0.05), ROOM.h/2, dz - 0.05, M.wallB);
+  wallBox(0.1, ROOM.h, 0.1, sx * (ROOM.w/2 + 0.05), ROOM.h/2, Z_FRONT + 0.05, M.wallB);
+});
+/* 2026/12/16：前牆（門對面那面）。跟右牆、後牆一樣：鏡頭在牆外 0.5 公尺以上就淡出到看不見；
+ * wallBox 會替它放一個第 1 層的「只投影替身」，所以淡出／隱藏時陽光照樣被它擋住（不漏光）。 */
+const frontWall = wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, Z_FRONT + 0.05, M.wall);
+frontWall.userData.wallSide = 'F';
 
 // 门：门套 + 门板 + 黄铜把手 + 门底那条暖光
 {
@@ -693,8 +704,8 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216c',
-      box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216d',
+      box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -796,7 +807,7 @@ REF.doorOpen = false; REF.railOn = false; REF.door = SDOOR;
  *   emit = (往下的餘弦)^1.6；表面受光 = 法線對光的餘弦（帶一點包覆，細直條不會只亮一條邊）；
  *   距離衰減 = exp(-r · 0.9)，所以從扶手下面往下、往屋子方向都平滑淡掉，沒有硬邊。 */
 const RAIL_I = 1.0;
-const RG = { uRail: { value: 0 }, uRailCol: { value: new THREE.Color(0xffd2a2) }, uRL: { value: new THREE.Vector4(xR, yUnder - 0.006, bz0, bz1) } };
+const RG = { uRail: { value: 0 }, uRailCol: { value: new THREE.Color(0xffd2a2) }, uRL: { value: new THREE.Vector4(xR, yUnder - 0.006, bz0 + 0.02 + RAIL_W / 2, bz1 - 0.02 - RAIL_W / 2) }, uRX: { value: lxo } };   // 2026/12/16：光線改成 U 形（長邊＋前後兩個短邊），z 範圍剛好是兩根短扶手的中心線
 function railGlow(mat, key){
   mat.customProgramCacheKey = () => 'railglow-' + key;
   mat.onBeforeCompile = sh => {
@@ -805,11 +816,16 @@ function railGlow(mat, key){
       .replace('#include <common>', '#include <common>\nvarying vec3 vRW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nuniform float uRail;\nuniform vec3 uRailCol;\nuniform vec4 uRL;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nuniform float uRail;\nuniform vec3 uRailCol;\nuniform vec4 uRL;\nuniform float uRX;')
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
         'if (uRail > 0.0) {',
-        '  vec3 lp = vec3(uRL.x, uRL.y, clamp(vRW.z, uRL.z, uRL.w));',
+        '  vec3 pa = vec3(uRL.x, uRL.y, clamp(vRW.z, uRL.z, uRL.w));',
+        '  vec3 pb = vec3(clamp(vRW.x, uRL.x, uRX), uRL.y, uRL.w);',
+        '  vec3 pc = vec3(clamp(vRW.x, uRL.x, uRX), uRL.y, uRL.z);',
+        '  vec3 lp = pa; float dm = dot(pa - vRW, pa - vRW);',
+        '  float d2 = dot(pb - vRW, pb - vRW); if (d2 < dm) { dm = d2; lp = pb; }',
+        '  d2 = dot(pc - vRW, pc - vRW); if (d2 < dm) { dm = d2; lp = pc; }',
         '  vec3 lv = lp - vRW; float r = max(length(lv), 1e-3); vec3 L = lv / r;',
         '  vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix));',
         '  float emit = pow(max(L.y, 0.0), 1.6);',
@@ -971,9 +987,9 @@ if (SLIDING_DOOR) {
     if (axis === 'z') { bar(c, yBot, mid, 0.04, 0.012, L - 0.06); bar(c, yUnder - 0.01, mid, 0.012, 0.02, L - 0.06); }
     else { bar(mid, yBot, c, L - 0.06, 0.012, 0.04); bar(mid, yUnder - 0.01, c, L - 0.06, 0.02, 0.012); }
   }
-  railRun('z', bz0, bz1 - 0.02, xR, 12, false);                              // 沿牆那一長段（後端貼隔間牆）
-  railRun('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2, 5, true);      // 前端短邊（轉角那根跟長段共用），約 37 公分一根
-  railRun('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2, 5, true);      // 後端短邊（原本隔間牆的位置），一樣用欄杆圍起來
+  railRun('z', bz0, bz1 - 0.02, xR, Math.max(3, Math.round((bz1 - bz0) / 0.74) + 1), false);   // 2026/12/16：直條減半（約 0.74 公尺一根）                              // 沿牆那一長段（後端貼隔間牆）
+  railRun('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2, 3, true);      // 前端短邊（轉角那根跟長段共用），約 37 公分一根
+  railRun('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2, 3, true);      // 後端短邊（原本隔間牆的位置），一樣用欄杆圍起來
   const m = new THREE.Mesh(mergeGeometries(geos), M_IRON); m.castShadow = true; m.receiveShadow = true; scene.add(m);
   /* 橢圓剖面扶手：剖面在 x-y（寬 RAIL_W、高 RAIL_T），沿長邊擠出，兩端用半顆橢球收成圓頭。頂面 yTop = 1.10（離陽台地板） */
   function ovalRail(axis, a0, a1, c){
@@ -1006,7 +1022,7 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, ZC, M.wallB);
  * 補一塊蓋滿整間房間的天花板（含三面牆的牆厚：左／右牆外緣 ±(ROOM.w/2+0.1)，後牆外緣 dz−0.1，前緣 Z_FRONT），底面在層高 ROOM.h。
  * 雙面材質（從下往上看得到底面，從外往上也看得到頂面），不投影（不然會擋住從落地窗進來的陽光，房間變暗），也不加 wallSide 標記，所以不會跟著牆淡出。 */
 {
-  const cx0 = -ROOM.w/2 - 0.1, cx1 = ROOM.w/2 + 0.1, cz0 = dz - 0.1, cz1 = Z_FRONT, ct = 0.06;
+  const cx0 = -ROOM.w/2 - 0.1, cx1 = ROOM.w/2 + 0.1, cz0 = dz - 0.1, cz1 = Z_FRONT + 0.1, ct = 0.06;   // 2026/12/16：蓋到前牆外面
   const mat = M.wallB.clone(); mat.side = THREE.DoubleSide;
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(cx1 - cx0, ct, cz1 - cz0), mat);
   ceil.position.set((cx0 + cx1)/2, ROOM.h + ct/2, (cz0 + cz1)/2);
@@ -1028,6 +1044,9 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, ZC, M.wallB);
   const cr = (w, d, x, z) => rbox(w, 0.05, d, 0.014, M.trim, x, ROOM.h - 0.025, z);
   cr(ROOM.w, 0.06, 0, dz + 0.03);
   cr(0.06, ROOM.d, lx + 0.03, ZC);
+  /* 2026/12/16：前牆內面的踢腳線和頂角線，跟前牆一起淡出 */
+  const fs = sk(ROOM.w, 0.03, 0, Z_FRONT - 0.015), fc = cr(ROOM.w, 0.06, 0, Z_FRONT - 0.03);
+  [fs, fc].forEach(m => { if (m && m.isMesh) m.userData.wallSide = 'F'; });
 }
 
 /* ---------------- 家具（尺寸没动，一个数都没改） ---------------- */
@@ -1184,7 +1203,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216c');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216d');
   });
   async function msManifest(){
     try {
@@ -1199,7 +1218,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216c'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216d'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1333,7 +1352,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
 const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地面遠 0.3 公尺，所以比原本的 1.5 大一點）
 {
   const pg = new THREE.Group();
-  const CX = 0, CZ = ZC, CY = ROOM.h;               // 吸頂燈中心：房間正中央的天花板
+  const CX = 0, CZ = ZC0, CY = ROOM.h;   // 2026/12/16：吸頂燈不動（用延伸前的中心）               // 吸頂燈中心：房間正中央的天花板
   const R = CEIL.d / 2, T = CEIL.h;
   const mkTex = (w, h, draw, repeat) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1544,9 +1563,9 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
     leaf.castShadow = true;
     plant.add(leaf);
   }
-  plant.position.set(lx + 0.30, 0, Z_FRONT - 0.34);   // 2026/12/15 t：靠鏡頭那側的前緣不動
+  plant.position.set(lx + 0.30, 0, Z_FRONT0 - 0.34);   // 2026/12/15 t：靠鏡頭那側的前緣不動
   scene.add(plant);
-  softShadow(0.42, 0.42, lx + 0.30, Z_FRONT - 0.34, .52);
+  softShadow(0.42, 0.42, lx + 0.30, Z_FRONT0 - 0.34, .52);
 }
 
 /* ============================================================
@@ -3062,7 +3081,7 @@ tick();
   const TAP = { s: 0.40, z: 0.18 };            // 點一下：橫移 0.4 公尺／變焦 18%
   const SPEED = { s: 1.60, z: 0.90 };          // 按住：橫移 1.6 公尺／秒、變焦每秒 e^0.9 倍
   const HOLD_MS = 220;                         // 超過這麼久才算「按住」，之前放開算點一下
-  const TGT = new THREE.Vector3(CAM_HOME.t[0], CAM_HOME.t[1], CAM_HOME.t[2]);   // 看向房間中心（預設鏡頭的瞄點）
+  const TGT = new THREE.Vector3(CAM_HOME.t[0], CAM_HOME.t[1], CAM_HOME.t[2] + (ZC - ZC0));   // 2026/12/16：水平瞄準點跟房間中心一起往前（預設前面那邊的視線幾乎一樣）   // 看向房間中心（預設鏡頭的瞄點）
   const XW = ROOM.w / 2, ZBW = Z_FRONT - ROOM.d;
   const TMIN = Math.tan(6 * Math.PI / 180), TCAP = Math.tan(46 * Math.PI / 180);   // 水平視角：最窄 12°、最廣 92°
   const aspect = () => innerWidth / innerHeight;
@@ -3073,7 +3092,7 @@ tick();
   function buildRail(){
     /* 2026/12/15 ze：加融 20:09 左邊那一段移到陽台欄杆外面：欄杆外緣 x = (左牆外面 lx−0.10) − 陽台深 − 扶手寬 0.066，再往外 0.12；右、後、前三邊不動。高度 1.34 在欄杆（約 1.08）上面 */
     const railOuterX = (-XW - 0.10) - BALC.depth - 0.066;
-    const xl = railOuterX - 0.12, xr = XW + MARGIN, zb = ZBW - MARGIN, zf = Z_FRONT + MARGIN, R = R_CORNER;
+    const xl = railOuterX - 0.12 - 2 * STEP, xr = XW + MARGIN, zb = ZBW - MARGIN, zf = Z_FRONT + MARGIN, R = R_CORNER;
     const pts = [], push = (x, z) => pts.push([x, z]);
     const line = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.04)); for (let i = 0; i < n; i++) push(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); };
     const arc = (cx, cz, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * R / 0.03)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; push(cx + R * Math.cos(a), cz + R * Math.sin(a)); } };
@@ -3129,7 +3148,7 @@ tick();
   }
   function fadeWalls(){
     const x = cam.position.x, z = cam.position.z;
-    const beyond = { L: -XW - x, R: x - XW, B: ZBW - z };
+    const beyond = { L: -XW - x, R: x - XW, B: ZBW - z, F: z - Z_FRONT };
     for (const w of WALLS) {
       const o = 1 - THREE.MathUtils.clamp(beyond[w.side] / 0.5, 0, 1);
       if (Math.abs(o - w.o) < 0.003) continue;
@@ -3140,7 +3159,7 @@ tick();
     FIT0 = FIT;
     CAM_Y = 1.34 + (FIT0 - 1) * 0.32;
     PITCH = Math.atan2(CAM_Y - (CAM_HOME.t[1] + (FIT0 - 1) * 0.26), CAM_HOME.p[2] * FIT0 - CAM_HOME.t[2]);   // 預設俯角（約 11°）
-    MARGIN = CAM_HOME.p[2] * FIT0 - Z_FRONT;
+    MARGIN = CAM_HOME.p[2] * FIT0 - Z_FRONT0;   // 2026/12/16：軌道離牆的距離維持延伸前的值，前牆往前推多少，前面那段軌道就往前多少
     RAIL = buildRail();
     initWalls();
     MC.s = MC.ts = -(RAIL.xl + RAIL.R);                      // 預設鏡頭的 x（她在房間中間時 0）投影到軌道上：前面那一邊的正中（軌道從前面左端圓角後開始量，x = s + xl + R）
@@ -3260,7 +3279,7 @@ window.__holder = holder;
 window.__camera = cam;
 window.__ik = runIK;
 window.__INTS = INTS;
-window.__REF = REF;
+window.__REF = REF; window.__RG = RG;   // 2026/12/16 除錯：扶手燈藏光參數
 window.__use = useInt;
 window.__move = moveByKeys;
 window.__anim = animateInts;
@@ -3286,7 +3305,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216c' });
+  const UNI = createUniform({ THREE, ver: '20261216d' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
@@ -3497,7 +3516,7 @@ window.__walk = walkTo;
       { name: '地毯中心', x: 0.02, z: 0.55 },
       { name: '門（後牆）', x: DOOR.x, z: ZC - ROOM.d / 2 },
       { name: '牆上開關（門旁）', x: SWITCH.x, z: ZC - ROOM.d / 2 },
-      { name: '吸頂燈', x: 0, z: ZC },
+      { name: '吸頂燈', x: 0, z: ZC0 },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
       { name: '陽台拉門（前片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.front] + '、後片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.back] + '）', x: lx - WALL_T / 2, z: FW.z },
       { name: '扶手燈開關（拉門旁牆上）', x: lx, z: RSW.z },
