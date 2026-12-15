@@ -43,6 +43,7 @@ export function attachRoom(win, { registry } = {}) {
       const kind = KIND_BY_NAME[it.label];
       if (!kind) continue;
       const p = new THREE.Vector3(); it.obj.getWorldPosition(p);
+      if (it.center) { const c = it.center(); p.set(c.x, p.y, c.z); }   // 2026/12/16 h：窗簾組原點在 (0,0,0)，改用包圍盒中心
       // 中文名过不了 slug，用"种类+序号"做稳定 id（顶灯/台灯/落地灯 都是 lamp，不加序号会撞）
       out.push({ id: `${kind}:${counters[kind] = (counters[kind] || 0) + 1}`, kind, label: it.label, int: it, at: p });
     }
@@ -328,9 +329,11 @@ export function attachRoom(win, { registry } = {}) {
         if (it.door) return doorToggle(it, args, signal);   // 2026/12/15 y：陽台拉門兩片、半開／全開
         if (it.stand) {                              // 2026/12/15 u：有固定站位（頂燈 → 門旁牆上開關前面）：走到那裡、面向牆，再按
           const ds = Math.hypot(it.stand.x - state.pos.x, it.stand.z - state.pos.z);
+          if (!(it.stand.near && ds <= it.stand.near)) {   // 2026/12/16 h：窗簾——已經在旁邊就不走也不轉身
           if (ds > 0.12) { walkTo(it.stand.x, it.stand.z); await await_(() => !state.walking, 12000, signal); }
           state.faceWant = it.stand.face; win.__poke?.();
           await await_(() => Math.abs(Math.atan2(Math.sin(state.facing - it.stand.face), Math.cos(state.facing - it.stand.face))) < 0.3, 2500, signal);
+          }
         } else {
         const d = Math.hypot(e.at.x - state.pos.x, e.at.z - state.pos.z);
         if (d > it.reach) {                          // 够不着 → 屋子自己走过去，大脑不管距离
