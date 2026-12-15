@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215za';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zb';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215za';
-import { createOutsideView } from './outside.mjs?v=20261215za';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215za';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215zb';
+import { createOutsideView } from './outside.mjs?v=20261215zb';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215zb';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215za';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215za';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261215zb';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zb';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215za';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215zb';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -548,7 +548,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215za' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zb' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -1026,7 +1026,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215za');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215zb');
   });
   async function msManifest(){
     try {
@@ -1041,7 +1041,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215za'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zb'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1663,13 +1663,17 @@ function styleChar(v){
       n++;
       // MToon 才能调卡通光照；普通 glb 材质只做暖色偏移，不硬套
       if(typeof m.shadingShiftFactor === 'number'){
+        const cl = m.userData?.cloth;                                // 2026/12/15 za2：制服的布料自己管陰影色、軟度、邊緣絨光、描邊
         m.color?.setHex(S.color);                                  // 暖白偏移
-        m.shadingShiftFactor = S.shift;                               // 明暗交界往后拉：脸不再一半进阴影
-        m.shadingToonyFactor = S.toony;                               // 高一点=更软，低=更硬
-        if(m.shadeColorFactor) m.shadeColorFactor.setHex(S.shade); // 阴影带一点冷灰紫，不是纯黑
+        if(cl?.tint) m.color?.multiply(cl.tint);                   // 制服換色（uniform.mjs）
+        m.shadingShiftFactor = cl?.shift ?? S.shift;                  // 明暗交界往后拉：脸不再一半进阴影
+        m.shadingToonyFactor = cl ? cl.toony : S.toony;               // 高一点=更软，低=更硬
+        if(m.shadeColorFactor){ m.shadeColorFactor.setHex(cl ? cl.shade : S.shade); if(cl?.tint) m.shadeColorFactor.multiply(cl.tint); } // 阴影带一点冷灰紫，不是纯黑
         if(m.giEqualizationFactor !== undefined) m.giEqualizationFactor = S.gi;
         // 轮廓光：米塔没有描边，靠的是边缘受光
-        if(m.parametricRimColorFactor){
+        if(m.parametricRimColorFactor && cl){
+          m.parametricRimColorFactor.setRGB(...cl.rim); m.parametricRimFresnelPowerFactor = cl.rimPow; m.parametricRimLiftFactor = 0; m.rimLightingMixFactor = 0.8;
+        } else if(m.parametricRimColorFactor){
           m.parametricRimColorFactor.setHex(S.rim);
           m.parametricRimFresnelPowerFactor = S.rimPow;
           m.parametricRimLiftFactor = S.rimLift;
@@ -1678,8 +1682,8 @@ function styleChar(v){
         // 描边压细、改成暖棕；纯黑描边会让她变成漫画贴纸
         if(m.outlineWidthMode !== undefined){
           m.outlineWidthMode = 'worldCoordinates';
-          m.outlineWidthFactor = S.outW;
-          m.outlineColorFactor?.setHex(S.outC);
+          m.outlineWidthFactor = cl?.outW ?? S.outW;
+          m.outlineColorFactor?.setHex(cl?.outC ?? S.outC);
         }
       } else if(m.color){
         m.color.multiply(new THREE.Color(0xfff0e2));
@@ -3050,11 +3054,35 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
   const SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
   const worn = { top: true, bow: true, bottom: true, stockings: true, shoes: true };
   let outfit = 'default';
-  const UNI = createUniform({ THREE, ver: '20261215za' });
+  const isUni = n => n === 'uniform' || n === 'uniform2' || n === 'uniform3';
+  /* 2026/12/15 za2：三套制服（uniform、uniform2、uniform3）共用同一份網格和貼圖，各自記每一件的顏色（含鞋子）。
+   * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
+  const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
+  const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
+  const UNI = createUniform({ THREE, ver: '20261215zb' });
+  const shoeBase = new Map();
+  function tintShoes(hex){
+    const v = window.__vrm; if (!v?.scene) return;
+    v.scene.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+        if (!m || String(m.name || '').replace(/ \(Outline\)$/, '') !== 'Shoes_01_CLOTH' || m.isOutline || !m.color) continue;
+        if (!shoeBase.has(m)) shoeBase.set(m, m.color.clone());
+        m.color.copy(shoeBase.get(m));
+        if (/^#?[0-9a-fA-F]{6}$/.test(hex || '')) m.color.multiply(new THREE.Color(hex.startsWith('#') ? hex : '#' + hex));
+      }
+    });
+  }
+  function applyColors(){
+    const c = isUni(outfit) ? outfitColors[outfit] : {};
+    UNI.setColors(c);
+    tintShoes(c.shoes);
+  }
   function applyClothes(){
     const v = window.__vrm; if (!v?.scene) return false;
-    const uni = outfit === 'uniform' && UNI.ready(v);
-    if (outfit === 'uniform' && !uni) UNI.load(v).then(ok => { if (ok) applyClothes(); });
+    const uni = isUni(outfit) && UNI.ready(v);
+    if (isUni(outfit) && !uni) UNI.load(v).then(ok => { if (ok) applyClothes(); });
+    applyColors();
     const vis = slot => slot === 'shoes' ? worn.shoes : (uni ? false : worn[slot]);
     let found = 0;
     const baseName = m => String(m?.name || '').replace(/ \(Outline\)$/, '');
@@ -3090,10 +3118,10 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
   /* 躺著的時候把裙擺彈簧骨壓穩；半秒看一次姿勢就夠（只在變的時候改設定） */
   setInterval(() => {
     const v = window.__vrm; if (!v || !UNI.ready(v)) return;
-    UNI.setLie(v, outfit === 'uniform' && window.__state?.poseName === 'lie');
+    UNI.setLie(v, isUni(outfit) && window.__state?.poseName === 'lie');
   }, 500);
   const ZH = { top: '上衣', bow: '蝴蝶結', bottom: '下身', stockings: '絲襪', shoes: '鞋子' };
-  const OUTFITS = { default: '原本的T恤短褲', uniform: '制服' };
+  const OUTFITS = { default: '原本的T恤短褲', uniform: '制服', uniform2: '制服二號', uniform3: '制服三號' };
   window.__CLOTHES = {
     set(slot, on){
       const slots = slot === 'all' ? SLOTS : [slot];
@@ -3104,17 +3132,31 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
     },
     /* 換整套：'default' | 'uniform'。換套不改各件穿脫的狀態。制服第一次要下載（約 0.8 MB），好了自己套上。 */
     setOutfit(name){
-      if (!(name in OUTFITS)) return { ok: false, message: 'outfit 只能是 default 或 uniform' };
+      if (!(name in OUTFITS)) return { ok: false, message: 'outfit 只能是 default、uniform、uniform2 或 uniform3' };
       outfit = name;
       const ok = applyClothes();
-      return { ok, outfit, loading: name === 'uniform' && !UNI.ready(window.__vrm) };
+      return { ok, outfit, loading: isUni(name) && !UNI.ready(window.__vrm) };
     },
+    /* 換色：color = "#RRGGBB"（也收 "RRGGBB"）；null／'reset'／'photo' ＝ 回照片原色；slot 'all'（只配 reset）＝整套四件＋鞋子都回原色 */
+    setColor(name, slot, color){
+      if (!isUni(name)) return { ok: false, message: 'outfit 只能是 uniform、uniform2 或 uniform3（原本的T恤短褲不能換色）' };
+      const slots = slot === 'all' ? COLOR_SLOTS : [slot];
+      if (!slots.every(x => COLOR_SLOTS.includes(x))) return { ok: false, message: 'slot 只能是 top、bow、bottom、stockings、shoes（reset 時可用 all）' };
+      const reset = color == null || /^(reset|photo|default)$/i.test(String(color));
+      if (!reset && !/^#?[0-9a-fA-F]{6}$/.test(String(color))) return { ok: false, message: 'color 要寫 #RRGGBB，例如 #2b3a67；要回原色寫 reset' };
+      if (slot === 'all' && !reset) return { ok: false, message: "slot 'all' 只能用在 reset" };
+      for (const x of slots) { if (reset) delete outfitColors[name][x]; else outfitColors[name][x] = '#' + String(color).replace('#', '').toLowerCase(); }
+      applyColors();
+      return { ok: true, outfit: name, colors: { ...outfitColors[name] } };
+    },
+    colors: () => JSON.parse(JSON.stringify(outfitColors)),
+    defaultColors: () => ({ ...UNI.defaults(), shoes: null }),
     outfit: () => outfit,
     state: () => ({ ...worn }),
     apply: applyClothes,
     uniform: UNI,
     describe(){
-      const has = outfit === 'uniform' ? SLOTS : ['top', 'bottom', 'shoes'];
+      const has = isUni(outfit) ? SLOTS : ['top', 'bottom', 'shoes'];
       const off = has.filter(s => !worn[s]).map(s => ZH[s]);
       return '穿' + OUTFITS[outfit] + (off.length ? '，脫掉了' + off.join('、') : '');
     },

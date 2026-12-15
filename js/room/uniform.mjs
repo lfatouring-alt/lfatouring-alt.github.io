@@ -6,7 +6,7 @@
  * 襪口那圈肉是另外一圈網格（用身體的材質和貼圖），不改身體本身；內衣（畫在 Body_00_SKIN 上）完全不碰。
  * 裙擺綁在模型原本就有的 6 根 TopsUpperLeg 彈簧骨上：走路、轉身會晃，坐下會跟著大腿。 */
 export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }){
-  const S = { vrm: null, loading: null, meshes: { top: [], bow: [], bottom: [], stockings: [] }, lie: null, springs: null };
+  const S = { colors: {}, data: null, base: null, MAT: null, vrm: null, loading: null, meshes: { top: [], bow: [], bottom: [], stockings: [] }, lie: null, springs: null };
   const q = ver ? '?v=' + ver : '';
   function bytes(s){ const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
   const baseName = m => String(m?.name || '').replace(/ \(Outline\)$/, '');
@@ -23,12 +23,26 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
     });
     return { body, topsSurf, topsOutl, bodySurf };
   }
-  function tex(file, repeat){
+  const TC = {};
+  function tex(file, { repeat = false, rep = null, srgb = true, flipY = false } = {}){
+    const key = file + '|' + (rep ? rep.join('x') : repeat ? 'r' : 'c');
+    if (TC[key]) return TC[key];
     const t = new THREE.TextureLoader().load(base + file + q);
-    t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    if (repeat) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
-    return t;
+    t.flipY = flipY; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
+    if (repeat || rep) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+    if (rep) t.repeat.set(rep[0], rep[1]);
+    return (TC[key] = t);
   }
+  /* 每種布各自的質感（2026/12/15 za2，加融嫌「布很硬」）：
+   *   map 織物顏色（照參考照量的）、nrm ambientCG（CC0）織紋法線、mc 光澤（matcap：棉＝很淡的柔光、緞＝窄亮、絲襪＝寬而淡）、
+   *   shade 陰影色（布的暗面是淡灰藍，不是畫風預設那種深紫灰）、toony 明暗交界軟度、rim 邊緣一圈細絨光、outline 只有襯衫留一條很淡的細邊。 */
+  const CFG = {
+    shirt:  { map: 'shirt.jpg',     nrm: 'n_poplin.jpg', rep: [16, 32], ns: 0.22, mc: 'mc_cloth.png', mcf: 0.045, shade: 0xb9b7c9, toony: 0.40, shift: 0.10, rim: [0.050, 0.050, 0.058], rimPow: 3.2, outline: true, outW: 0.00035, outC: 0xa3a0b2 },
+    collar: { map: 'collar.jpg',    nrm: 'n_poplin.jpg', rep: [20, 5],  ns: 0.22, mc: 'mc_cloth.png', mcf: 0.045, shade: 0xb9b7c9, toony: 0.40, rim: [0.050, 0.050, 0.058], rimPow: 3.2, outline: true, outW: 0.00035, outC: 0xa3a0b2, clamp: true },
+    plaid:  { map: 'plaid.jpg',     nrm: 'n_twill.jpg',  rep: [4, 4],   ns: 0.55, mc: null,           mcf: 0,     shade: 0x9b99ab, toony: 0.38, shift: -0.02, rim: [0.040, 0.040, 0.046], rimPow: 3.0, repeat: true },
+    bow:    { map: 'bow.jpg',       nrm: 'n_poplin.jpg', rep: [6, 6],   ns: 0.35, mc: 'mc_satin.png', mcf: 0.12,  shade: 0xaeb0bd, toony: 0.40, rim: [0.060, 0.062, 0.070], rimPow: 3.0, repeat: true },
+    stock:  { map: 'stockings.jpg', nrm: 'n_knit.jpg',   rep: [6, 10],  ns: 0.30, mc: 'mc_sheer.png', mcf: 0.085, shade: 0x2a2833, toony: 0.50, rim: [0.095, 0.095, 0.115], rimPow: 3.0, clamp: true },
+  };
   async function load(vrm){
     if (!vrm?.scene) return false;
     if (S.vrm === vrm) return true;
@@ -38,20 +52,29 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
       const P = findParts(vrm);
       if (!P.body || !P.topsSurf) throw new Error('找不到身體或原本的上衣材質');
       const data = await (await fetch(base + 'uniform.json' + q)).json();
-      const T = { shirt: tex('shirt.png'), plaid: tex('plaid.png', true), stock: tex('stockings.png', true) };
-      const MAT = {};
+      const MAT = {}; S.MAT = MAT; S.data = data; S.base = P.topsSurf.color.clone();
       const mk = (key) => {
         if (MAT[key]) return MAT[key];
         let surf, outl = null;
         if (key === 'skin') { surf = P.bodySurf.clone(); }
         else {
-          surf = P.topsSurf.clone(); surf.map = T[key]; surf.shadeMultiplyTexture = T[key];
-          if (P.topsOutl) { outl = P.topsOutl.clone(); outl.map = T[key]; outl.shadeMultiplyTexture = T[key]; outl.name = 'Uniform_' + key + ' (Outline)'; }
+          const c = CFG[key];
+          surf = P.topsSurf.clone();
+          const map = tex(c.map, { repeat: !!c.repeat });
+          surf.map = map; surf.shadeMultiplyTexture = map;
+          surf.normalMap = tex(c.nrm, { rep: c.rep, srgb: false }); surf.normalScale.set(c.ns, c.ns);
+          if (c.mc && surf.matcapFactor) { const m = tex(c.mc, { flipY: true }); m.wrapS = m.wrapT = THREE.ClampToEdgeWrapping; surf.matcapTexture = m; surf.matcapFactor.setRGB(c.mcf, c.mcf, c.mcf); }
+          else if (surf.matcapFactor) { surf.matcapTexture = null; surf.matcapFactor.setRGB(0, 0, 0); }
+          surf.shadeColorFactor?.setHex(c.shade); surf.shadingToonyFactor = c.toony; if (c.shift !== undefined) surf.shadingShiftFactor = c.shift;
+          if (surf.parametricRimColorFactor) { surf.parametricRimColorFactor.setRGB(...c.rim); surf.parametricRimFresnelPowerFactor = c.rimPow; surf.parametricRimLiftFactor = 0.0; surf.rimLightingMixFactor = 0.8; }
+          surf.userData.cloth = { shift: c.shift, toony: c.toony, shade: c.shade, rim: c.rim, rimPow: c.rimPow, outW: c.outW, outC: c.outC };
+          if (c.outline && P.topsOutl) {
+            outl = P.topsOutl.clone(); outl.map = map; outl.shadeMultiplyTexture = map; outl.name = 'Uniform_' + key + ' (Outline)';
+            if (outl.outlineColorFactor) outl.outlineColorFactor.setHex(c.outC); outl.outlineWidthFactor = c.outW;
+            outl.userData.cloth = surf.userData.cloth;
+          }
         }
         surf.name = 'Uniform_' + key;
-        if (key === 'stock' && surf.parametricRimColorFactor) {   // 絲襪：邊緣一點點亮光，像有一點光澤
-          surf.parametricRimColorFactor.setRGB(0.10, 0.10, 0.12); surf.parametricRimFresnelPowerFactor = 3.0; surf.parametricRimLiftFactor = 0.0;
-        }
         surf.needsUpdate = true; if (outl) outl.needsUpdate = true;
         return (MAT[key] = { surf, outl });
       };
@@ -68,6 +91,7 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
           const ji = new Uint16Array(bytes(d.ji)); for (let i = 0; i < ji.length; i++) ji[i] = remap[ji[i]];
           g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ji, 4));
           g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(bytes(d.jw)), 4));
+          if (d.col) { const c1 = new Float32Array(bytes(d.col)), c3 = new Float32Array(c1.length * 3); for (let i = 0; i < c1.length; i++) { c3[i*3] = c3[i*3+1] = c3[i*3+2] = c1[i]; } g.setAttribute('color', new THREE.BufferAttribute(c3, 3)); }   // 褶谷的暗（頂點色）
           const idx = new Uint32Array(bytes(d.idx));
           g.setIndex(new THREE.BufferAttribute(idx, 1));
           if (d.mpos) {   // 躺下用的形狀（前半片垂到大腿上）：直接換頂點陣列，不靠 morph（MToon 的 morph 在這裡沒生效）
@@ -77,7 +101,7 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
             for (let i = 0; i < p0.length; i++) { p1[i] = p0[i] + dp[i]; n1[i] = n0[i] + dn[i]; }
             g.userData.shapes = { stand: [p0.slice(), n0.slice()], lie: [p1, n1] };
           }
-          const M = mk(d.mat);
+          const M = mk(d.mat); if (d.col) { M.surf.vertexColors = true; M.surf.needsUpdate = true; }
           let mat = M.surf;
           if (d.outline && M.outl) { g.addGroup(0, idx.length, 0); g.addGroup(0, idx.length, 1); mat = [M.surf, M.outl]; }
           const mesh = new THREE.SkinnedMesh(g, mat);
@@ -91,11 +115,51 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
         }
       }
       S.meshes = meshes; S.vrm = vrm; S.springs = null;
+      applyColors();
       return true;
     })();
     try { return await S.loading; }
     catch (e) { console.warn('[uniform] 制服載入失敗：' + e.message); S.loading = null; S.loadingFor = null; return false; }
   }
+  /* 換色（2026/12/15 za2）：一套制服的四件各自有「底色」；換色＝把這件的平均顏色換成指定的色，用乘法染，
+   * 織紋、格紋、法線、光澤都留著，不是塗成一整塊。colors = { top, bow, bottom, stockings }，值是 "#RRGGBB" 或沒寫／null（＝照片原色）。
+   * 做法：材質 color（亮面）和 shadeColor（暗面）都乘 tint = 目標線性色 ÷ 這張貼圖的平均線性色。 */
+  const SLOT_KEYS = { top: ['shirt', 'collar'], bow: ['bow'], bottom: ['plaid'], stockings: ['stock'] };
+  const hexOk = h => typeof h === 'string' && /^#?[0-9a-fA-F]{6}$/.test(h);
+  function tintFor(key, hex){
+    const base = S.data?.base_tint?.[key] ?? 1;
+    if (!hexOk(hex)) return new THREE.Color(base, base, base);
+    const t = new THREE.Color(hex.startsWith('#') ? hex : '#' + hex);          // sRGB 十六進位 → 線性
+    const m = S.data?.mean?.[key] || [1, 1, 1];
+    return new THREE.Color(t.r / Math.max(m[0], 1e-4), t.g / Math.max(m[1], 1e-4), t.b / Math.max(m[2], 1e-4));
+  }
+  function applyColors(){
+    if (!S.MAT || !S.base) return false;
+    for (const [slot, keys] of Object.entries(SLOT_KEYS)) for (const key of keys) {
+      const M = S.MAT[key]; if (!M) continue;
+      const tint = tintFor(key, S.colors[slot]);
+      for (const m of [M.surf, M.outl]) {
+        if (!m) continue;
+        m.userData.cloth = m.userData.cloth || {}; m.userData.cloth.tint = tint;
+        m.color.copy(S.base).multiply(tint);
+        const c = CFG[key]; if (m.shadeColorFactor) m.shadeColorFactor.setHex(c.shade).multiply(tint);
+        m.needsUpdate = true;
+      }
+    }
+    return true;
+  }
+  function setColors(colors){ S.colors = { ...(colors || {}) }; return applyColors(); }
+  /* 預設（照片）顏色：貼圖平均色乘預設染色，換成十六進位，給報告和「重設」用 */
+  function defaults(){
+    const out = {};
+    for (const [slot, keys] of Object.entries(SLOT_KEYS)) {
+      const key = keys[0]; const m = S.data?.mean?.[key]; if (!m) continue;
+      const k = S.data?.base_tint?.[key] ?? 1;
+      out[slot] = '#' + new THREE.Color(m[0] * k, m[1] * k, m[2] * k).getHexString();
+    }
+    return out;
+  }
+
   /* on：現在穿制服；worn：{top, bow, bottom, stockings} 各自穿不穿 */
   function show(vrm, on, worn){
     if (S.vrm !== vrm) return false;
@@ -119,11 +183,11 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
       m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true;
     }
     for (const { j, s } of S.springs) {
-      if (lying) { j.settings.stiffness = Math.max(2.0, s.stiffness * 4); j.settings.gravityPower = 0; j.settings.dragForce = Math.max(0.6, s.dragForce); }
+      if (lying) { j.settings.stiffness = Math.max(0.9, s.stiffness * 1.8); j.settings.gravityPower = 0; j.settings.dragForce = Math.max(0.3, s.dragForce); }   // za2：比原本緊一點就好，讓裙擺躺著也有一點自己會晃的感覺
       else Object.assign(j.settings, s);
     }
   }
-  return { load, show, setLie, ready: vrm => S.vrm === vrm && !!vrm, meshes: () => S.meshes };
+  return { load, show, setLie, setColors, defaults, ready: vrm => S.vrm === vrm && !!vrm, meshes: () => S.meshes };
 }
 
 /* 2026/12/15 za 身體小修補（執行時，不改 liora.vrm 檔）：

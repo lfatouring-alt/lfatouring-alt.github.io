@@ -218,7 +218,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215za';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215zb';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -232,8 +232,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261215za';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215za';
+import { createRegistry } from './js/brain/actions.mjs?v=20261215zb';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215zb';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -250,7 +250,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215za';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayResult } from './js/relay.mjs?v=20261215zb';   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -898,16 +898,29 @@ for (const [nm, raised, zh] of [['phone_up', true, '把手機舉起來看'], ['p
     schema: { slot: { type: 'enum', values: ['top', 'bow', 'bottom', 'stockings', 'shoes', 'all'] } }, run: cloth(false) });
   R.register({ name: 'put_on', description: '把脫掉的上衣、蝴蝶結、下身、絲襪、鞋子或全部穿回來。', intent: '穿衣服',
     schema: { slot: { type: 'enum', values: ['top', 'bow', 'bottom', 'stockings', 'shoes', 'all'] } }, run: cloth(true) });
-  R.register({ name: 'change_outfit', description: '換整套衣服：default 原本的 T 恤短褲、uniform 制服（白襯衫＋格紋蝴蝶結＋百褶短裙＋過膝襪，鞋子共用）。各件穿脫狀態不變。', intent: '換衣服',
-    schema: { outfit: { type: 'enum', values: ['default', 'uniform'] } },
+  R.register({ name: 'change_outfit', description: '換整套衣服：default 原本的 T 恤短褲、uniform／uniform2／uniform3 三套制服（白襯衫＋格紋蝴蝶結＋百褶短裙＋過膝襪，鞋子共用；三套各自記顏色，可用 set_outfit_color 換色）。各件穿脫狀態不變。', intent: '換衣服',
+    schema: { outfit: { type: 'enum', values: ['default', 'uniform', 'uniform2', 'uniform3'] } },
     run: (w, { outfit }) => {
       const C = window.__CLOTHES;
       if (!C?.setOutfit) return { ok: false, reason: 'unsupported' };
       const r = C.setOutfit(outfit);
       if (!r.ok) return { ok: false, reason: 'unsupported', message: r.message };
-      return { ok: true, effect: '換成' + (outfit === 'uniform' ? '制服' : '原本的T恤短褲') + (r.loading ? '（制服下載中，好了就穿上）' : '') + '；現在' + C.describe() };
+      return { ok: true, effect: '換成' + ({ uniform: '制服', uniform2: '制服二號', uniform3: '制服三號' }[outfit] || '原本的T恤短褲') + (r.loading ? '（制服下載中，好了就穿上）' : '') + '；現在' + C.describe() };
     } });
 }
+
+/* 2026/12/15 za2 制服換色：set_outfit_color {outfit: uniform|uniform2|uniform3, slot: top|bow|bottom|stockings|shoes|all, color: "#RRGGBB" 或 "reset"}
+ * 乘法染色，織紋／格紋／法線／光澤都留著；reset ＝ 回照片原色（slot 可用 all）。三套各自記顏色。 */
+R.register({ name: 'set_outfit_color', description: '幫制服（uniform、uniform2、uniform3）某一件換顏色：slot 是 top 襯衫、bow 蝴蝶結、bottom 百褶裙、stockings 絲襪、shoes 鞋子；color 寫 #RRGGBB，寫 reset 回照片原色（slot 可用 all 整套回原色）。三套各自記自己的顏色，布的織紋和格紋都會留著。', intent: '幫制服換顏色',
+  schema: { outfit: { type: 'enum', values: ['uniform', 'uniform2', 'uniform3'] }, slot: { type: 'enum', values: ['top', 'bow', 'bottom', 'stockings', 'shoes', 'all'] }, color: { type: 'text', max: 12 } },
+  run: (w, { outfit, slot, color }) => {
+    const C = window.__CLOTHES;
+    if (!C?.setColor) return { ok: false, reason: 'unsupported' };
+    const r = C.setColor(outfit, slot, color);
+    if (!r.ok) return { ok: false, reason: 'bad_arg', message: r.message };
+    const reset = /^(reset|photo|default)$/i.test(String(color));
+    return { ok: true, effect: ({ uniform: '制服', uniform2: '制服二號', uniform3: '制服三號' }[outfit]) + (slot === 'all' ? '整套' : ({ top: '襯衫', bow: '蝴蝶結', bottom: '百褶裙', stockings: '絲襪', shoes: '鞋子' }[slot])) + (reset ? '回到照片原色' : '換成 ' + color) + '；現在' + C.describe() };
+  } });
 
 /* 她自己能要求看一眼。不做成定时看——"一直看着"和"看一眼"是两种关系，
  * 前者是监控。代价：这一下要花一次多模态调用，所以它是个动作，不是背景进程。 */
@@ -1472,6 +1485,14 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         if (typeof sn.outfit === 'string' && window.__CLOTHES?.setOutfit) {   // 2026/12/15 za 整套："default"（T恤短褲）| "uniform"（制服）；沒寫的不動
           const r = window.__CLOTHES.setOutfit(sn.outfit);
           done.push('outfit:' + (r.ok ? r.outfit : 'bad'));
+        }
+        if (sn.outfitColors && typeof sn.outfitColors === 'object' && window.__CLOTHES?.setColor) {   // 2026/12/15 za2 制服顏色："outfitColors":{"uniform2":{"bottom":"#2b3a67","bow":"#c0392b"}}；整個 outfit 先回原色再套，沒寫的件＝原色；值寫 "reset" 也是原色
+          for (const [on, cs] of Object.entries(sn.outfitColors)) {
+            if (!cs || typeof cs !== 'object') continue;
+            window.__CLOTHES.setColor(on, 'all', 'reset');
+            for (const [sl, col] of Object.entries(cs)) window.__CLOTHES.setColor(on, sl, col);
+          }
+          done.push('outfitColors:' + JSON.stringify(window.__CLOTHES.colors()));
         }
         if (sn.clothes && typeof sn.clothes === 'object' && window.__CLOTHES) {   // 2026/12/15 衣服：{top, bow, bottom, stockings, shoes} 各 true|false，沒寫的不動（bow、stockings 只有制服有）
           for (const k of ['top', 'bow', 'bottom', 'stockings', 'shoes']) if (typeof sn.clothes[k] === 'boolean') window.__CLOTHES.set(k, sn.clothes[k]);
