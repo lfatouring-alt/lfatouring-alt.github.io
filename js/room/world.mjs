@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216j';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216k';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216j';
-import { createOutsideView } from './outside.mjs?v=20261216j';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216j';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216k';
+import { createOutsideView } from './outside.mjs?v=20261216k';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216k';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216j';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216j';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216k';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216k';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216j';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216k';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -704,7 +704,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216j',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216k',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -801,13 +801,19 @@ const RSW = { z: FW.z1 + DOOR_F + 0.32, y: 0.785, s: 0.086 };          // 扶手
 const RSW_STAND = { x: lx + 0.36, z: RSW.z - 0.11 };
 RSW_STAND.face = Math.atan2(lx - RSW_STAND.x, RSW.z - RSW_STAND.z);
 REF.doorOpen = false; REF.railOn = false; REF.door = SDOOR;
+REF.railRgbOn = false; REF.railRgbColor = 'blue';   // 2026/12/16 k：陽台燈第二路 RGB（7 種固定色）
 
 /* 藏光（扶手燈）：跟掛鐘一樣的做法，自發光 = 光色 × 表面本身顏色 × 強度 × 衰減，沒有任何發光網格。
  * 光源是扶手下面一條線（x = xR、y = yUnder），只往下發光（凹槽擋住側面）：
  *   emit = (往下的餘弦)^1.6；表面受光 = 法線對光的餘弦（帶一點包覆，細直條不會只亮一條邊）；
  *   距離衰減 = exp(-r · 0.9)，所以從扶手下面往下、往屋子方向都平滑淡掉，沒有硬邊。 */
-const RAIL_I = 1.0;
-const RG = { uRail: { value: 0 }, uRailCol: { value: new THREE.Color(0xffd2a2) }, uRL: { value: new THREE.Vector4(xR, yUnder - 0.006, bz0 + 0.02 + RAIL_W / 2, bz1 - 0.02 - RAIL_W / 2) }, uRX: { value: lxo } };   // 2026/12/16：光線改成 U 形（長邊＋前後兩個短邊），z 範圍剛好是兩根短扶手的中心線
+const RAIL_I = 1.5;   // 2026/12/16 k：加融「陽台燈我想更亮一些」1.0 → 1.5 倍；衰減係數 0.9 → 0.8，亮的範圍跟著自然變大
+/* 2026/12/16 k：陽台燈第二路 RGB，7 種固定色，不呼吸不循環。色值是「進色調映射之前」的線性值，已照 ACES（exposure 1.02）預補償：
+ * 純藍會偏紫、純綠會偏黃、純青會偏白，所以藍加一點點綠、綠加藍、青降綠。實算輸出色相：紅 0°、橙 29°、黃 51°、綠 126°、青 186°、藍 228°、紫 277°。 */
+const RGB_I = 3.0;
+const RGB_COLORS = { red: [1, 0, 0], orange: [1, 0.15, 0], yellow: [1, 0.6, 0], green: [0, 1, 0.18], cyan: [0, 0.78, 1], blue: [0, 0.05, 1], purple: [0.2, 0, 1] };
+const RGB_ZH = { red: '紅', orange: '橙', yellow: '黃', green: '綠', cyan: '青', blue: '藍', purple: '紫' };
+const RG = { uRail: { value: 0 }, uRailCol: { value: new THREE.Color(0xffd2a2) }, uRL: { value: new THREE.Vector4(xR, yUnder - 0.006, bz0 + 0.02 + RAIL_W / 2, bz1 - 0.02 - RAIL_W / 2) }, uRX: { value: lxo }, uRgb: { value: 0 }, uRgbCol: { value: new THREE.Color().setRGB(...RGB_COLORS.blue) } };   // 2026/12/16：光線改成 U 形（長邊＋前後兩個短邊），z 範圍剛好是兩根短扶手的中心線
 function railGlow(mat, key){
   mat.customProgramCacheKey = () => 'railglow-' + key;
   mat.onBeforeCompile = sh => {
@@ -816,10 +822,10 @@ function railGlow(mat, key){
       .replace('#include <common>', '#include <common>\nvarying vec3 vRW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nuniform float uRail;\nuniform vec3 uRailCol;\nuniform vec4 uRL;\nuniform float uRX;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nuniform float uRail;\nuniform float uRgb;\nuniform vec3 uRgbCol;\nuniform vec3 uRailCol;\nuniform vec4 uRL;\nuniform float uRX;')
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
-        'if (uRail > 0.0) {',
+        'if (uRail > 0.0 || uRgb > 0.0) {',
         '  vec3 pa = vec3(uRL.x, uRL.y, clamp(vRW.z, uRL.z, uRL.w));',
         '  vec3 pb = vec3(clamp(vRW.x, uRL.x, uRX), uRL.y, uRL.w);',
         '  vec3 pc = vec3(clamp(vRW.x, uRL.x, uRX), uRL.y, uRL.z);',
@@ -830,8 +836,15 @@ function railGlow(mat, key){
         '  vec3 nW = normalize(inverseTransformDirection(normal, viewMatrix));',
         '  float emit = pow(max(L.y, 0.0), 1.6);',
         '  float ndl = clamp((dot(nW, L) + 0.25) / 1.25, 0.0, 1.0);',
-        '  float fall = exp(-r * 0.9) * smoothstep(0.0, 0.04, uRL.y - vRW.y);',
-        '  totalEmissiveRadiance += uRailCol * diffuseColor.rgb * (uRail * emit * ndl * fall);',
+        '  float sm = smoothstep(0.0, 0.04, uRL.y - vRW.y);',
+        '  float fall = exp(-r * 0.8) * sm;',
+        '  vec3 em = uRailCol * (uRail * emit * ndl * fall);',
+        '  if (uRgb > 0.0) {',
+        '    float fr = (0.70 * exp(-r * 3.2) + 0.30 * exp(-r * 1.2)) * sm;',   // 近處很亮、尾巴不長：兩段式衰減
+        '    vec3 rc = mix(uRgbCol, vec3(1.0), 0.30 * exp(-r * 9.0));',          // 燈體附近核心偏白，顏色在光暈和被照的面上
+        '    em += rc * (uRgb * emit * ndl * fr);',                              // 兩路相加：暖白＋色光真的混合
+        '  }',
+        '  totalEmissiveRadiance += diffuseColor.rgb * em;',
         '}',
       ].join('\n'));
   };
@@ -1326,7 +1339,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216j');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216k');
   });
   async function msManifest(){
     try {
@@ -1341,7 +1354,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216j'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216k'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1611,7 +1624,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216j';
+  const FRAME_VER = '?v=20261216k';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3013,7 +3026,12 @@ function animateInts(dt){
     const tr = REF.railOn ? RAIL_I : 0;
     RG.uRail.value += (tr - RG.uRail.value) * k;
     if (!REF.railOn && RG.uRail.value < 1e-4) RG.uRail.value = 0;
-    if (REF.railSw) REF.railSw.update(REF.railOn, REF.railOn ? 0 : (1 - 0.7 * DAY.k), 0.10 + 0.80 * DAY.k + 0.25 * Math.min(1, RG.uRail.value / RAIL_I), 0.25);   // 2026/12/16：同上   // 2026/12/15 zg 星光開關：蹺蹺板翹向、夜光、反射亮度
+    const tg = REF.railRgbOn ? RGB_I : 0;   // 2026/12/16 k：RGB 那一路，開關慢慢淡入淡出；換色也慢慢過渡
+    RG.uRgb.value += (tg - RG.uRgb.value) * k;
+    if (!REF.railRgbOn && RG.uRgb.value < 1e-4) RG.uRgb.value = 0;
+    { const tc = RGB_COLORS[REF.railRgbColor] || RGB_COLORS.blue, c = RG.uRgbCol.value; c.r += (tc[0] - c.r) * k; c.g += (tc[1] - c.g) * k; c.b += (tc[2] - c.b) * k; }
+    const railAny = REF.railOn || REF.railRgbOn;
+    if (REF.railSw) REF.railSw.update(railAny, railAny ? 0 : (1 - 0.7 * DAY.k), 0.10 + 0.80 * DAY.k + 0.25 * Math.min(1, Math.max(RG.uRail.value / RAIL_I, RG.uRgb.value / RGB_I)), 0.25);   // 2026/12/16：同上   // 2026/12/15 zg 星光開關：蹺蹺板翹向、夜光、反射亮度
   }
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
@@ -3064,6 +3082,15 @@ if (REF.doorPanel) {
   } });
   const railInt = interactable(REF.railSwitch, '扶手灯', { reach: 0.9, on: false, use: on => REF.railOn = on });
   railInt.stand = { x: RSW_STAND.x, z: RSW_STAND.z, face: RSW_STAND.face };
+  /* 2026/12/16 k：RGB 那一路。railInt.on／use 仍然只管原本的暖白燈；RGB 另外用 rgbCtl（toggle 帶 channel、set_balcony_rgb 用） */
+  railInt.rgbCtl = {
+    on: () => !!REF.railRgbOn, color: () => REF.railRgbColor, colors: () => Object.keys(RGB_COLORS), zh: c => RGB_ZH[c] || c,
+    setOn: v => { REF.railRgbOn = !!v; window.__poke && window.__poke(); },
+    setColor: c => { if (!RGB_COLORS[c]) return false; REF.railRgbColor = c; window.__poke && window.__poke(); return true; },
+    /* 快照／重新載入：直接到位，不淡入 */
+    restore: (v, c) => { if (c && RGB_COLORS[c]) { REF.railRgbColor = c; const k2 = RGB_COLORS[c]; RG.uRgbCol.value.setRGB(k2[0], k2[1], k2[2]); } REF.railRgbOn = !!v; RG.uRgb.value = v ? RGB_I : 0; },
+  };
+  window.__railRgb = railInt.rgbCtl;
 }
 
 /* 表现层接手：骨头从 nbone 取，姿势从 state 读。 */
@@ -3090,6 +3117,7 @@ function _viewSig(){
   for (let i = 0; i < 16; i++) s += e[i].toFixed(3) + ',';
   s += cam.fov.toFixed(2) + '|' + state.pos.x.toFixed(3) + ',' + state.pos.z.toFixed(3) + ',' + state.facing.toFixed(3) + ',' + state.poseName + ',' + (state.phone ? 1 : 0) + (state.phoneRaised ? 1 : 0) + '|';
   for (const it of (window.__INTS || [])) s += it.on ? 1 : 0;
+  s += (REF.railRgbOn ? 1 : 0) + REF.railRgbColor;
   try { s += '|' + (window.__CLOTHES ? window.__CLOTHES.describe() + JSON.stringify(window.__CLOTHES.colors()) : ''); } catch {}
   return s + '|' + DAY.k.toFixed(3) + '|' + (vrm ? 1 : 0) + '|' + scene.children.length;
 }
@@ -3486,7 +3514,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216j' });
+  const UNI = createUniform({ THREE, ver: '20261216k' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;

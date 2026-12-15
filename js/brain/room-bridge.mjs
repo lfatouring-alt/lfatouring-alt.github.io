@@ -239,6 +239,8 @@ export function attachRoom(win, { registry } = {}) {
   }
 
   /* ---- 六个动作。参数里没有一个是"怎么动"，全是"对谁、做什么" ---- */
+  const railText = it => '原燈' + (it.on ? '開' : '關') + '、RGB' + (it.rgbCtl.on() ? '開' : '關') + '（' + it.rgbCtl.zh(it.rgbCtl.color()) + '）';   // 2026/12/16 k
+
   const defs = [
     {
       name: 'go_to',
@@ -319,6 +321,7 @@ export function attachRoom(win, { registry } = {}) {
         state: { type: 'enum', values: ['on', 'off'], required: false },
         open: { type: 'enum', values: ['half', 'full'], required: false },    // 2026/12/15 y 陽台拉門：開一半／全開
         panel: { type: 'enum', values: ['front', 'back', 'auto'], required: false },   // 2026/12/15 y 陽台拉門：前片／後片／看她站哪邊
+        channel: { type: 'enum', values: ['white', 'rgb', 'both'], required: false },  // 2026/12/16 k 陽台燈（lamp:4）：white 原本暖白燈、rgb 彩色那一路、both 兩路；不寫＝照舊只控原本的燈
       },
       // 参数不能叫 state：这个函数里 state 是屋子的状态对象，同名就会把 state.pos 变成 "on".pos
       run: async (w, args, { signal } = {}) => {
@@ -343,6 +346,13 @@ export function attachRoom(win, { registry } = {}) {
           await await_(() => !state.walking, 8000, signal);
         }
         }
+        if (args.channel && it.rgbCtl) {   // 2026/12/16 k：陽台燈兩路（走位在上面已經做完）
+          const C = it.rgbCtl, ch = args.channel, wantOn = wantState ? wantState === 'on' : undefined;
+          const doW = ch === 'white' || ch === 'both', doR = ch === 'rgb' || ch === 'both';
+          if (doW) { const w2 = wantOn === undefined ? !it.on : wantOn; if (it.on !== w2) useInt(it, 'her'); }
+          if (doR) C.setOn(wantOn === undefined ? !C.on() : wantOn);
+          return { ok: true, effect: '陽台燈：' + railText(it) };
+        }
         if (wantState) {
           const want = wantState === 'on';
           if (it.on !== want) useInt(it, 'her');   // 'her'：感知要知道这是她自己按的，别再报给她
@@ -351,6 +361,21 @@ export function attachRoom(win, { registry } = {}) {
         const was = it.on;
         useInt(it, 'her');
         return { ok: true, effect: `把${it.label}${was ? '关掉了' : '打开了'}` };
+      },
+    },
+    {
+      /* 2026/12/16 k 陽台燈 RGB 換色：要人在陽台燈開關旁邊，太遠就回報先走過去。只換顏色，不改開關。 */
+      name: 'set_balcony_rgb',
+      description: '換陽台燈 RGB 那一路的顏色（紅橙黃綠青藍紫，固定色不呼吸）。要站在陽台燈開關旁邊。',
+      intent: '換陽台燈顏色',
+      schema: { color: { type: 'enum', values: ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'] } },
+      run: (w, { color }) => {
+        const it = (win.__INTS || []).find(i => i.label === '扶手灯');
+        if (!it || !it.rgbCtl) return { ok: false, reason: 'unsupported', by: 'room', message: '陽台燈 RGB 還沒準備好' };
+        const d = Math.hypot(it.stand.x - state.pos.x, it.stand.z - state.pos.z);
+        if (d > 0.8) return { ok: false, reason: 'too_far', by: 'room', message: '離陽台燈開關太遠（' + d.toFixed(2) + '），要先走到開關旁邊（用 toggle lamp:4 會自己走過去）才能換色' };
+        it.rgbCtl.setColor(color);
+        return { ok: true, effect: '陽台燈 RGB 換成' + it.rgbCtl.zh(color) + '：' + railText(it) };
       },
     },
     {
