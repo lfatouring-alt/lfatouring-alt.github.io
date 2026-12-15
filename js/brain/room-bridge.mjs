@@ -15,6 +15,7 @@
 const KIND_BY_NAME = {
   '床': 'bed', '椅子': 'chair', '桌子': 'desk', '衣柜': 'wardrobe',
   '顶灯': 'lamp', '台灯': 'lamp', '落地灯': 'lamp', '窗帘': 'curtain',
+  '窗簾盒燈': 'lamp',   // 2026/12/16 m 窗簾盒夜燈 = lamp:5（手機控制，沒有牆上開關）
   '扶手灯': 'lamp', '阳台门': 'door',   // 2026/12/15 w 陽台：扶手燈 = lamp:4，拉門 = door:1
 };
 
@@ -330,6 +331,15 @@ export function attachRoom(win, { registry } = {}) {
         if (!e || !e.int) return { ok: false, reason: 'not_switchable' };
         const it = e.int;
         if (it.door) return doorToggle(it, args, signal);   // 2026/12/15 y：陽台拉門兩片、半開／全開
+        if (it.phoneCtl) {   // 2026/12/16 m 窗簾盒夜燈（lamp:5）：用手機 App 開關，不走路；沒拿手機回 need_phone，拿著但放低就先舉起來
+          const P = win.__phone, C = win.__curtainLight;
+          if (!C) return { ok: false, reason: 'unsupported', by: 'room', message: '窗簾盒夜燈還沒準備好' };
+          if (!P || !P.holding || !P.holding()) return { ok: false, reason: 'need_phone', by: 'room', message: '要先拿著手機（look_phone）才能用 App 開關窗簾盒夜燈' };
+          if (P.raised && P.raised() === false) P.setRaised(true);
+          C.setOn(wantState ? wantState === 'on' : !C.on());
+          try { P.showApp && win.__strip && P.showApp(win.__strip.appTexture(), 12000); } catch {}
+          return { ok: true, effect: '用手機 App 調好：' + C.text() };
+        }
         if (it.stand) {                              // 2026/12/15 u：有固定站位（頂燈 → 門旁牆上開關前面）：走到那裡、面向牆，再按
           const ds = Math.hypot(it.stand.x - state.pos.x, it.stand.z - state.pos.z);
           if (!(it.stand.near && ds <= it.stand.near)) {   // 2026/12/16 h：窗簾——已經在旁邊就不走也不轉身

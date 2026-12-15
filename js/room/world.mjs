@@ -28,21 +28,21 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216l';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216m';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216l';
-import { createOutsideView } from './outside.mjs?v=20261216l';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216l';
-import { createStrip } from './ledstrip.mjs?v=20261216l';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216m';
+import { createOutsideView } from './outside.mjs?v=20261216m';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216m';
+import { createStrip } from './ledstrip.mjs?v=20261216m';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216l';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216l';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216m';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216m';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216l';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216m';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -705,7 +705,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216l',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216m',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -1362,7 +1362,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216l');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216m');
   });
   async function msManifest(){
     try {
@@ -1377,7 +1377,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216l'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216m'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1593,6 +1593,26 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   };
   scene.add(pg);
   REF.pendant = pg; REF.pendantLight = pl; REF.pendantBulb = null; REF.ceilDiffuser = dif;
+
+  /* ---- 2026/12/16 m：窗簾盒夜燈（lamp:5，加融「窗簾盒也做、隱藏式的、色溫跟主燈一樣 3 種、我要當夜燈、亮度差不多就是陽台燈、照射角度朝向地毯、暈開要廣要柔和」）----
+   * 窗簾盒（左牆頂、窗簾上方那個盒子，深 0.16、高 0.10、貼天花板）的盒底細邊下面 2 公分、靠房間那側有一條看不見的光縫。沒有任何燈具網格，只有光。
+   * 兩盞燈共用同一個位置：
+   *   A 主光：SpotLight 朝地毯中心，張角大（約 ±57°）、半影 1（從中心到邊緣整條平滑淡掉，沒有圓邊）、平方反比衰減；會投影（家具、她、窗簾擋光是真的）。
+   *   B 牆洗：SpotLight 幾乎垂直往下貼著左牆，不衰減（decay 0，只靠擦邊角度和 1.7 m 的截止窗）→ 牆面、窗簾、門框從盒底往下一路淡掉，沒有奇點；不投影，但範圍小（距離 1.7 m、角度 ±35°），到不了牆外的陽台。
+   * 三種燈色用吸頂燈同一組色值（TONES[t][0]），亮度倍率也跟著 TONE_K（白光 ×1.35）。開關慢慢淡入淡出。 */
+  {
+    const CB_A = 6.0, CB_B = 1.0;
+    const cbx = lx + 0.145, cby = ROOM.h - FW.pelmetGap - FW.pelmetH - 0.018 - 0.02, cbz = FW.z;
+    const A = new THREE.SpotLight(TONES.now[0], 0, 0, 1.0, 1.0, 2);
+    A.position.set(cbx, cby, cbz); A.target.position.set(0.02, 0, 0.55);
+    A.castShadow = true; A.shadow.mapSize.set(1024, 1024); A.shadow.bias = -0.0006; A.shadow.normalBias = 0.02; A.shadow.camera.near = 0.08; A.shadow.camera.far = 9;
+    A.shadow.autoUpdate = false; A.name = 'curtainBoxA';
+    const B = new THREE.SpotLight(TONES.now[0], 0, 1.7, 0.62, 1.0, 0);
+    B.position.set(cbx, cby, cbz); B.target.position.set(lx + 0.0, 0.8, cbz); B.castShadow = false; B.name = 'curtainBoxB';
+    scene.add(A, A.target, B, B.target);
+    REF.cbA = A; REF.cbB = B; REF.cbIA = CB_A; REF.cbIB = CB_B; REF.cbK = 0; REF.cbOn = false; REF.cbTone = 'now'; REF.cbToneK = TONE_K;
+    REF.cbSetTone = t => { const c = TONES[t]; if (!c) return false; REF.cbTone = t; A.color.setHex(c[0]); B.color.setHex(c[0]); window.__poke && window.__poke(); return true; };
+  }
 }
 
 /* ---- 落地灯：细铁杆 + 灰粉布罩（可开关） ---- */
@@ -1648,7 +1668,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216l';
+  const FRAME_VER = '?v=20261216m';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3032,6 +3052,14 @@ function animateInts(dt){
     if(!REF.pendantOn && REF.pendantLight.intensity < 0.001) REF.pendantLight.intensity = 0;   // 2026/12/14 關燈後確實歸零；不動 visible，避免燈光數變了重編著色器
     REF.ceilUpdate?.(REF.pendantLight.intensity / PEND_I);   // 2026/12/15 u：吸頂燈罩面發光、開關夜光、搖桿
   }
+  if(REF.cbA){   // 2026/12/16 m 窗簾盒夜燈：慢慢淡入淡出；關著時不更新陰影圖
+    const kc = Math.min(1, dt * 2.5);
+    REF.cbK += ((REF.cbOn ? 1 : 0) - REF.cbK) * kc;
+    if(!REF.cbOn && REF.cbK < 0.002) REF.cbK = 0;
+    const kk = REF.cbK * (REF.cbToneK[REF.cbTone] || 1);
+    REF.cbA.intensity = REF.cbIA * kk; REF.cbB.intensity = REF.cbIB * kk;
+    const su = REF.cbK > 0; if(su && !REF.cbA.shadow.autoUpdate) REF.cbA.shadow.needsUpdate = true; REF.cbA.shadow.autoUpdate = su;
+  }
   if(REF.floorLight){
     REF.floorLight.intensity += ((REF.floorOn ? 1.25 : 0) - REF.floorLight.intensity) * k;
     if(REF.floorBulb) REF.floorBulb.material.color.lerp(REF.floorOn ? C_ON : C_OFF, k);
@@ -3118,6 +3146,25 @@ if (REF.doorPanel) {
   window.__railRgb = railInt.rgbCtl;
 }
 
+/* 2026/12/16 m：窗簾盒夜燈 = lamp:5。跟地板燈條一樣用手機控制（加融：不用牆上開關）：
+ * 沒有實體開關、沒有 stand；toggle／set_lamp_tone 要先拿著手機（room-bridge 檢查 it.phoneCtl），手機 App 底下有開關和三種燈色。
+ * 物件只是個空的 Group（沒有網格，點不到、也不會被高亮）；reach 0，不會被當成「最近的東西」。 */
+if (REF.cbA) {
+  const cbObj = new THREE.Group(); cbObj.name = 'curtainBoxLightProxy'; cbObj.position.set(REF.cbA.position.x, REF.cbA.position.y, REF.cbA.position.z); scene.add(cbObj);
+  const cbInt = interactable(cbObj, '窗簾盒燈', { reach: 0, on: false, use: on => { REF.cbOn = !!on; STRIP.ctl.redraw(); } });
+  cbInt.phoneCtl = true;
+  const API = {
+    on: () => !!REF.cbOn, tone: () => REF.cbTone, tones: () => ['white', 'now', 'warm'],
+    zh: t => ({ white: '白光', now: '現在的暖白', warm: '更黃的暖光' })[t] || t,
+    setOn: v => { REF.cbOn = !!v; cbInt.on = !!v; STRIP.ctl.redraw(); window.__poke && window.__poke(); },
+    setTone: t => { const ok = REF.cbSetTone(t); STRIP.ctl.redraw(); return ok; },
+    restore: (v, t) => { if (t && REF.cbSetTone(t)) {} REF.cbOn = !!v; cbInt.on = !!v; REF.cbK = v ? 1 : 0; STRIP.ctl.redraw(); },
+    text: () => '窗簾盒夜燈' + (REF.cbOn ? '開' : '關') + '（' + API.zh(REF.cbTone) + '）',
+  };
+  window.__curtainLight = API;
+  STRIP.ctl.setExtra(() => ({ on: !!REF.cbOn, tone: REF.cbTone }));
+}
+
 /* 表现层接手：骨头从 nbone 取，姿势从 state 读。 */
 const PERF_API = createPerf({ nbone, state });
 const PERF = PERF_API.PERF;
@@ -3144,6 +3191,7 @@ function _viewSig(){
   for (const it of (window.__INTS || [])) s += it.on ? 1 : 0;
   s += (REF.railRgbOn ? 1 : 0) + REF.railRgbColor;
   s += '|' + STRIP.ctl.sig();   // 2026/12/16 l
+  s += '|' + (REF.cbK || 0).toFixed(3) + REF.cbTone;   // 2026/12/16 m 窗簾盒夜燈
   try { s += '|' + (window.__CLOTHES ? window.__CLOTHES.describe() + JSON.stringify(window.__CLOTHES.colors()) : ''); } catch {}
   return s + '|' + DAY.k.toFixed(3) + '|' + (vrm ? 1 : 0) + '|' + scene.children.length;
 }
@@ -3544,7 +3592,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216l' });
+  const UNI = createUniform({ THREE, ver: '20261216m' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;

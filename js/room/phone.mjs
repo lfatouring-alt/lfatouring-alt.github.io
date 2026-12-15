@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216l';
+import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216m';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -70,7 +70,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216l', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216m', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;

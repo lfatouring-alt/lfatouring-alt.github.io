@@ -7,7 +7,7 @@
  * 地板不做假倒影（居家實拍乾地板沒有倒影）；空氣霧不做（居家實拍沒有）。陽台拉門玻璃、電腦螢幕各加一點燈條倒影。
  * 角色另外一盞小點光 stripFill（計畫值 ×0.4），從一開始就在（強度 0），不改燈數。 */
 
-/* 色值是進色調映射之前的線性值，紅橙黃綠青藍紫跟陽台燈 RGB（v=20261216l）完全同一組（已照 ACES 預補償），另外加粉、暖白。 */
+/* 色值是進色調映射之前的線性值，紅橙黃綠青藍紫跟陽台燈 RGB（v=20261216m）完全同一組（已照 ACES 預補償），另外加粉、暖白。 */
 export const STRIP_COLORS = { red: [1, 0, 0], orange: [1, 0.15, 0], yellow: [1, 0.6, 0], green: [0, 1, 0.18], cyan: [0, 0.78, 1], blue: [0, 0.05, 1], purple: [0.2, 0, 1], pink: [1, 0.05, 0.38], warm: [1, 0.5, 0.18] };
 export const STRIP_ZH = { red: '紅', orange: '橙', yellow: '黃', green: '綠', cyan: '青', blue: '藍', purple: '紫', pink: '粉', warm: '暖白' };
 export const STRIP_MODES = { solid: '單色固定', breathe: '單色呼吸', cycle: '多色循環呼吸' };
@@ -16,7 +16,7 @@ const CYCLE = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pi
 const PERC = [0.2, 0.4, 0.6, 0.8, 1.0];   // 5 段亮度（體感），實際亮度 = 體感^2.2
 const I_MAX = 1.2;                        // 100%：貼著燈條（r 0.05）的米色牆約 0.65（線性、tone map 前）
 const AMB = 0.05 * 0.65 / I_MAX;          // 同色環境光：貼燈牆面亮度的 5%（靜態圖校過：6.5% 時青色把整間洗太滿，取 5～8% 的下緣）
-const BREATH = 4.8;                       // 呼吸一次 4.8 秒，谷底 22%（體感）
+const BREATH = 9.6;                       // 呼吸一次 9.6 秒，谷底 22%（體感）。2026/12/16 m：加融「呼吸速度太快 要再慢一半」4.8 → 9.6，循環一樣在谷底換色
 const Y_STRIP = 0.072;
 
 const FRAG_DECL = '\nvarying vec3 vSW;\nuniform float uStrip;\nuniform float uStripAmb;\nuniform vec3 uStripCol;\nuniform vec4 uSeg[6];\nuniform vec2 uSegN[6];\nuniform vec4 uSRoom;';
@@ -174,6 +174,7 @@ export function createStrip({ THREE, scene, getState, DAY, segs, room }) {
   const poke = () => { ver++; drawApp(); if (window.__poke) window.__poke(); };
 
   /* ---- 手機 App 畫面（畫在 canvas，顯示在她手機螢幕上） ---- */
+  let extraFn = null;   // 2026/12/16 m：App 底下多一個「窗簾盒夜燈」區塊（lamp:5）；world.mjs 用 ctl.setExtra 掛進來，回傳 { on, tone }
   const cv = document.createElement('canvas'); cv.width = 360; cv.height = 772;
   const appTex = new THREE.CanvasTexture(cv); appTex.colorSpace = THREE.SRGBColorSpace; appTex.anisotropy = 4;
   function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -189,15 +190,16 @@ export function createStrip({ THREE, scene, getState, DAY, segs, room }) {
     rr(g, W - 104, 72, 78, 42, 21); g.fillStyle = st.on ? '#34c759' : '#3a3f48'; g.fill();
     g.beginPath(); g.arc(st.on ? W - 47 : W - 83, 93, 17, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
     // 預覽：一圈發光的方框
-    rr(g, 26, 158, W - 52, 150, 22); g.fillStyle = '#151a22'; g.fill();
+    rr(g, 26, 158, W - 52, 110, 22); g.fillStyle = '#151a22'; g.fill();
     if (st.on) {
       if (st.mode === 'cycle') { const gr = g.createLinearGradient(50, 0, W - 50, 0); CYCLE.forEach((c, i) => gr.addColorStop(i / (CYCLE.length - 1), UI_HEX[c])); g.strokeStyle = gr; }
       else g.strokeStyle = hex;
       g.shadowColor = st.mode === 'cycle' ? '#b06bff' : hex; g.shadowBlur = 26; g.lineWidth = 7;
-      rr(g, 58, 190, W - 116, 86, 14); g.stroke(); g.shadowBlur = 0;
-    } else { g.strokeStyle = '#3a3f48'; g.lineWidth = 7; rr(g, 58, 190, W - 116, 86, 14); g.stroke(); }
+      rr(g, 58, 182, W - 116, 62, 14); g.stroke(); g.shadowBlur = 0;
+    } else { g.strokeStyle = '#3a3f48'; g.lineWidth = 7; rr(g, 58, 182, W - 116, 62, 14); g.stroke(); }
     g.fillStyle = st.on ? '#ffffff' : '#7d8592'; g.font = '600 22px ' + F; g.textAlign = 'center';
-    g.fillText(st.on ? (st.mode === 'cycle' ? '循環' : STRIP_ZH[st.color]) : '已關閉', W / 2, 233); g.textAlign = 'left';
+    g.fillText(st.on ? (st.mode === 'cycle' ? '循環' : STRIP_ZH[st.color]) : '已關閉', W / 2, 213); g.textAlign = 'left';
+    g.save(); g.translate(0, -40);   // 2026/12/16 m：預覽縮小 40，下面整段上移，騰出底下給窗簾盒夜燈
     // 顏色
     g.fillStyle = '#9aa1ac'; g.font = '600 18px ' + F; g.fillText('顏色', 26, 345);
     Object.keys(STRIP_COLORS).forEach((c, i) => {
@@ -218,7 +220,24 @@ export function createStrip({ THREE, scene, getState, DAY, segs, room }) {
     g.textAlign = 'right'; g.fillText(st.bright + ' / 5', W - 26, 622); g.textAlign = 'left';
     const bw = (W - 52 - 4 * 10) / 5;
     for (let i = 0; i < 5; i++) { rr(g, 26 + i * (bw + 10), 646, bw, 30, 8); g.fillStyle = i < st.bright ? (st.on ? hex : '#5a606b') : '#232833'; g.fill(); }
-    g.fillStyle = '#5d6470'; g.font = '400 15px ' + F; g.textAlign = 'center'; g.fillText('已連線・Wi-Fi', W / 2, 735); g.textAlign = 'left';
+    g.restore();
+    // 窗簾盒夜燈（lamp:5）：開關＋三種燈色（白光／現在／暖黃，跟吸頂燈同一組）
+    const X = extraFn ? extraFn() : null;
+    if (X) {
+      g.strokeStyle = '#232833'; g.lineWidth = 2; g.beginPath(); g.moveTo(26, 656); g.lineTo(W - 26, 656); g.stroke();
+      g.fillStyle = '#ffffff'; g.font = '700 22px ' + F; g.fillText('窗簾盒夜燈', 26, 678);
+      g.fillStyle = '#7d8592'; g.font = '400 14px ' + F; g.fillText('房間・左牆窗簾上方', 26, 700);
+      rr(g, W - 104, 668, 78, 36, 18); g.fillStyle = X.on ? '#34c759' : '#3a3f48'; g.fill();
+      g.beginPath(); g.arc(X.on ? W - 47 : W - 83, 686, 14, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+      const tn = [['white', '白光', '#eef3ff'], ['now', '現在', '#ffd6a8'], ['warm', '暖黃', '#ffb765']], tw = (W - 52 - 20) / 3;
+      tn.forEach(([k, z, hx], i) => {
+        const x0 = 26 + i * (tw + 10);
+        rr(g, x0, 716, tw, 40, 12); g.fillStyle = X.tone === k ? '#3b4250' : '#1b2029'; g.fill();
+        if (X.tone === k) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; rr(g, x0, 716, tw, 40, 12); g.stroke(); }
+        g.beginPath(); g.arc(x0 + 22, 736, 8, 0, Math.PI * 2); g.fillStyle = hx; g.globalAlpha = X.on ? 1 : 0.5; g.fill(); g.globalAlpha = 1;
+        g.fillStyle = X.tone === k ? '#ffffff' : '#8a919c'; g.font = '600 18px ' + F; g.textAlign = 'center'; g.fillText(z, x0 + tw / 2 + 12, 737); g.textAlign = 'left';
+      });
+    }
     appTex.needsUpdate = true;
   }
   drawApp();
@@ -247,6 +266,8 @@ export function createStrip({ THREE, scene, getState, DAY, segs, room }) {
     },
     text: () => '燈條' + (st.on ? '開' : '關') + '（' + STRIP_ZH[st.color] + '、' + STRIP_MODES[st.mode] + '、亮度 ' + st.bright + '/5）',
     appTexture: () => { drawApp(); return appTex; },
+    setExtra: f => { extraFn = f; drawApp(); },   // 2026/12/16 m
+    redraw: () => { drawApp(); },
     sig: () => (st.on ? 1 : 0) + st.color + st.mode + st.bright + (st.on && st.mode !== 'solid' ? '|' + (t * 10 | 0) : '') + '|' + cur.toFixed(3),
   };
   return { ctl, tick, patch, patchAll, patchReflect, uniforms: U, fill };
