@@ -50,7 +50,10 @@ export const ROOM_D0 = 3.2;
 export const FRONT_PUSH = 2 * STEP;        // 前牆往前推
 export const Z_FRONT0 = ROOM_D0 / 2;       // 延伸前的前緣 = 1.6
 export const Z_FRONT = Z_FRONT0 + FRONT_PUSH;   // 前牆內面 z = 2.75
-export const ROOM = { w: ROOM_W0 + WIDEN, d: ROOM_D0 + BACK_PUSH + FRONT_PUSH, h: 2.05 };
+/* 2026/12/16：加融「天花板再高一點」。層高 2.05 → 2.54（她 1.357 ≈ 真人 160 cm，比例約 1.18，2.54 ≈ 體感 3 m）。
+ * ROOM_H0 是舊層高：落地拉門的開口大小（玻璃上緣 1.90）不跟著天花板長，所以拉門用它算。 */
+export const ROOM_H0 = 2.05;
+export const ROOM = { w: ROOM_W0 + WIDEN, d: ROOM_D0 + BACK_PUSH + FRONT_PUSH, h: 2.54 };
 export const ZC = Z_FRONT - ROOM.d / 2;    // 房間中心 z
 export const ZC0 = Z_FRONT0 - (ROOM_D0 + BACK_PUSH) / 2;   // 延伸前的房間中心 = -0.575
 export const BED_GAP0 = 0.03;              // 床左邊原本離左牆的距離
@@ -76,6 +79,9 @@ export const CHAIR = { x: 1.0106 + SHIFT, z:-0.55 + 1.15, w:0.40, d:0.30, seat:S
    tilt 是背板往後仰的角度（弧度），之後手機收起來就斜靠在這裡 */
 export const PHONE_STAND = { x:-0.43, z:-0.16, y:DESK_TOP, tilt: 18*Math.PI/180 };
 export const DOOR  = { x:-0.25, w:0.62, h:1.75 };
+/* 2026/12/16：加融「衣櫃靠去牆角」。衣櫃（寬 0.66、頂冠比櫃身寬 0.045）靠後牆右邊的角落，離右牆內面留 3 公分（跟離後牆一樣）。
+ * 世界座標：x = 右牆內面 - 3 公分 - 頂冠半寬 - 櫃身半寬。建模、導航阻擋、站點、items 都用這一個。 */
+export const WARD = { w: 0.66, d: 0.33, h: 1.30, x: ROOM_W0/2 + WIDEN/2 - 0.03 - 0.0225 - 0.33 };
 
 /* 2026/12/15 u：吸頂燈（國際牌 木眶 LED 吸頂燈 LGC61215A09，實物 Ø60.7 × 高 10.3 cm）和牆上開關（GLATIMA 螢光開關 WTGF5152 古銅）。
  * 開關在後牆、大門右邊（鎖／把手那一側）門框外 6 公分：門框右緣 x = DOOR.x + DOOR.w/2 + 0.0465 = 0.1065，開關中心 x = 0.23（面板 12 × 12 公分，左緣 0.17，離門框 6 公分）。

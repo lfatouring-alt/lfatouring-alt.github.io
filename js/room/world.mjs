@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216e';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216f';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216e';
-import { createOutsideView } from './outside.mjs?v=20261216e';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216e';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216f';
+import { createOutsideView } from './outside.mjs?v=20261216f';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216f';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216e';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216e';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216f';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216f';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216e';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216f';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -550,7 +550,7 @@ const FW = {
   pelmetGap: 0.0,                           // 窗簾盒貼天花板
   frame: 0.035,                             // 細框寬
 };
-FW.top = ROOM.h - FW.pelmetH - 0.01;         // 玻璃上緣（窗簾盒下緣再低 1 公分）
+FW.top = ROOM_H0 - FW.pelmetH - 0.01;   // 2026/12/16：天花板升到 2.54，拉門開口大小不變（用舊層高算），上面多出來的是牆         // 玻璃上緣（窗簾盒下緣再低 1 公分）
 FW.z0 = FW.z - FW.w/2; FW.z1 = FW.z + FW.w/2;
 FW.h = FW.top - FW.bottom; FW.yc = (FW.top + FW.bottom)/2;
 
@@ -704,7 +704,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216e',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216f',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -1203,7 +1203,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216e');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216f');
   });
   async function msManifest(){
     try {
@@ -1218,7 +1218,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216e'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216f'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1294,7 +1294,8 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   /* 2026/12/15 i：地上那疊書搬上桌（加融：「地上的書有看到嗎 看看能不能放到桌上」）。三本的尺寸、顏色、疊法不變，
    * 平放在桌子前面那端（延長出來的那頭）靠牆那一側，避開手機架、筆、螢幕、鍵盤、筆記本、杯子、檯燈。
    * 桌子局部座標：局部 -x 是前面那端，局部 +z 靠牆。 */
-  { let by = DESK.top;
+  const SHOW_DESK_BOOKS = false;   // 2026/12/16 加融「電腦桌的書也清掉 感覺他礙眼」：收起來不是刪除，旗標改 true 就回來
+  if (SHOW_DESK_BOOKS) { let by = DESK.top;
     [[0.24, 0.032, 0xb9675a], [0.225, 0.028, 0xd8b98a], [0.20, 0.026, 0x7d92a8]].forEach(([w2, h2, c]) => {
       rbox(w2, h2, w2 * 0.72, 0.003,
         new THREE.MeshStandardMaterial({ color: c, roughness:.88 }), -0.535, by + h2/2 + 0.001, 0.105, g).rotation.y = 0.4 - Math.PI/2;
@@ -1329,10 +1330,10 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   });
   // 门缝：一条暗线，不然两扇门看着像一整块
   rbox(0.005, H - 0.13, 0.024, 0.001, M.woodD, 0, y0 + H/2 + 0.01, D/2 + 0.006, g);
-  g.position.set(0.95, 0, dz + D/2 + 0.03);
+  g.position.set(WARD.x, 0, dz + D/2 + 0.03);   // 2026/12/16：靠右後牆角（WARD.x 在 spec.mjs）
   scene.add(g);
-  softShadow(W + 0.4, D + 0.4, 0.95, dz + D/2 + 0.03, .6);
-  reg(g, '衣柜', '点一下看看里面', V3(0.95, 0, dz + D/2 + 0.42), 0, 'stand');
+  softShadow(W + 0.4, D + 0.4, WARD.x, dz + D/2 + 0.03, .6);
+  reg(g, '衣柜', '点一下看看里面', V3(WARD.x, 0, dz + D/2 + 0.42), 0, 'stand');
 }
 
 /* ---- 地毯：圆形编织毯 ---- */
@@ -1349,7 +1350,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
  * 實物 Ø60.7 cm × 高 10.3 cm（CEIL）：外圈淺橡木色木框（有厚度的 bezel，木紋沿圓周）、中間大片霧白壓克力罩、罩面微微外凸；
  * 開燈時罩面均勻發光、靠邊緣漸暗（emissive 貼圖），關燈是啞光米白。燈號不變：還是 lamp:1（'顶灯'），REF.pendant* 這幾個名字沿用，
  * 點光源移到罩面下方 3 公分。旁邊門框外的牆上多一個 GLATIMA 螢光開關（古銅），跟頂燈同一個 group，點開關＝點頂燈。 */
-const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地面遠 0.3 公尺，所以比原本的 1.5 大一點）
+const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.49 m，地面照度 ∝ 1/距離²，所以 1.9 → 2.85 才維持原本的亮度   // 開燈時點光源強度（吸頂比原本吊燈離地面遠 0.3 公尺，所以比原本的 1.5 大一點）
 {
   const pg = new THREE.Group();
   const CX = 0, CZ = ZC0, CY = ROOM.h;   // 2026/12/16：吸頂燈不動（用延伸前的中心）               // 吸頂燈中心：房間正中央的天花板
@@ -1442,7 +1443,7 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
 /* ---- 墙饰 / 搁板 / 杂物 ---- */
 {
   function artTex(kind){
-    return cvsTex(192, 240, (g, w, h) => {
+    return cvsTex(384, 480, (g, w, h) => {   // 2026/12/16：192×240 → 384×480（框變大，原本的畫也要清楚；比例不變）
       if(kind === 0){                       // 潮汐：分层色带 + 一个太阳
         g.fillStyle = '#dfe9ef'; g.fillRect(0, 0, w, h);
         for(let i = 0; i < 7; i++){
@@ -1468,18 +1469,33 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
   }
   const ARTS = [artTex(0), artTex(2), artTex(1)];
 
-  function frame(x, y, w, h, tex, mat){
+  /* 2026/12/16：加融「床頭牆上 2 張畫改位子、尺寸大一點，之後放照片／我們做的圖／塗鴉」。
+   * 兩個框（外框白漆，畫面 w×h）掛在床頭擱板上面，整組置中在床中線 BED.x：左框 0.32×0.40、右框 0.26×0.33，中間隔 0.10，底邊同高。
+   * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
+   * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
+  const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
+  const FRAME_VER = '?v=20261216f';
+  const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
+  function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
     rbox(w + 0.030, h + 0.030, 0.014, 0.004, mat || M.paint, 0, 0, 0, grp);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-      new THREE.MeshStandardMaterial({ map: tex, roughness:.92 }));
-    pic.position.z = 0.016;   // 要在框的倒角外侧，否则整张画被埋进框里
+    const pm = new THREE.MeshStandardMaterial({ map: tex, roughness:.92 });
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm);
+    pic.position.z = 0.016;   // 要在框的倒角外側，否則整張畫被埋進框里
+    pic.name = 'frameArt';
     grp.add(pic);
     grp.position.set(x, y, dz + 0.017);
     scene.add(grp);
+    if(file) new THREE.TextureLoader().load(file + FRAME_VER, t => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+      const a = t.image.width / t.image.height, fa = w / h;      // 置中裁切鋪滿（cover）
+      if(a > fa){ t.repeat.set(fa / a, 1); t.offset.set((1 - fa / a) / 2, 0); } else { t.repeat.set(1, a / fa); t.offset.set(0, (1 - a / fa) / 2); }
+      pm.map = t; pm.needsUpdate = true;
+    }, undefined, () => {});
   }
-  frame(-1.02 - SHIFT, 1.44, 0.24, 0.30, ARTS[0]);   // 2026/12/15 s：掛在床頭上方，跟床一起往左牆移 SHIFT
-  frame(-0.70 - SHIFT, 1.40, 0.19, 0.24, ARTS[1]);
+  const FR = [{ w: 0.32, h: 0.40 }, { w: 0.26, h: 0.33 }], FR_GAP = 0.10;
+  { const tot = FR[0].w + FR_GAP + FR[1].w; let fx = BED.x - tot/2;
+    FR.forEach((f, i) => { frame(fx + f.w/2, FRAME_BOT + f.h/2, f.w, f.h, ARTS[i === 0 ? 0 : 1], null, FRAME_FILES[i]); fx += f.w + FR_GAP; }); }
 
   /* 贴上去的海报（没有框、一点点歪）—— "住着的人"的痕迹 */
   /* 2026/12/15 n：加融「衣櫃旁邊牆上的紙有看到嗎 可以單獨拿掉就拿掉吧」。收起來不是刪除，程式碼保留，旗標改 true 就回來。 */
@@ -1498,11 +1514,12 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
   }
 
   /* 挂钟：2026/12/14 換成貝母面玫瑰金日月盤（加融同意，樣子照錶面設計稿 v6）。
-   * 做法都在 wallclock.mjs；這裡只放位置和大小：中心 (0.26, 1.50)、整個放大 1.5 倍（外徑約 27.6 公分），跟之前一樣。
+   * 做法都在 wallclock.mjs；這裡只放位置和大小：中心 CLOCK（2026/12/16 起 (0.85, 1.85)，原本 (0.26, 1.50) 離門框右緣只有 1.6 公分）、整個放大 1.5 倍（外徑約 27.6 公分）。
    * 萬一新的鐘建立失敗，退回原本的簡單黃銅鐘，房間其他東西照常。 */
+  const CLOCK = { x: 0.85, y: 1.85 };   // 門框右緣 x=0.1065、衣櫃左緣 ≈1.78：鐘在兩者之間，鐘緣離門框 0.6 m；高度配 2.54 的牆（門頂 1.80、天花板 2.54）
   try {
     const wc = createWallClock(THREE, renderer);
-    wc.group.position.set(0.26, 1.50, dz + 0.03);
+    wc.group.position.set(CLOCK.x, CLOCK.y, dz + 0.03);   // 2026/12/16：離門框遠一點、跟著變高的牆一起升高（見 CLOCK）
     wc.group.scale.setScalar(1.5);
     scene.add(wc.group);
     REF.wallClock = wc;
@@ -1513,13 +1530,18 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
     cl.add(new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.010, 10, 34), M.brass));
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.080, 34), new THREE.MeshStandardMaterial({ color: 0xfbf4e6, roughness: .9 }));
     face.position.z = -0.004; cl.add(face);
-    cl.position.set(0.26, 1.50, dz + 0.03); cl.scale.setScalar(1.5); scene.add(cl);
+    cl.position.set(CLOCK.x, CLOCK.y, dz + 0.03); cl.scale.setScalar(1.5); scene.add(cl);
   }
 
   /* 搁板：最后放到床头上方，摆书 + 两只布偶 —— 米塔房间最起作用就是这种"随手放" */
-  const shelfY = 1.30, shelfX = -1.25 - SHIFT;   // 2026/12/15 t：擱板釘在後牆上，不跟床往右移（加融：牆上的東西留在牆上）   // 2026/12/15 o：床變雙人床，擱板移到新床中心上方（原本 -1.50）
-  rbox(0.56, 0.028, 0.14, 0.008, M.paint, shelfX, shelfY, dz + 0.09);
-  [-1, 1].forEach(sg => rbox(0.016, 0.10, 0.09, 0.004, M.brass, shelfX + sg*0.21, shelfY - 0.062, dz + 0.09));
+  /* 2026/12/16：加融「床頭牆上的置物架太高、沒有對正床頭」→ 降到 1.05（床頭板頂 0.56，上面留 0.49；她躺著頭在 0.4 附近、不會頂到），
+   * 中心對正床中線 BED.x；再「清空、加長跟床一樣寬」→ 板長 = BED.w（1.24），三個黃銅托架（兩端內縮 0.10、中間一個）。
+   * 書和布偶收起來不是刪除，SHOW_SHELF_ITEMS 改 true 就回來。 */
+  const shelfY = 1.05, shelfX = BED.x, shelfW = BED.w;
+  rbox(shelfW, 0.028, 0.14, 0.008, M.paint, shelfX, shelfY, dz + 0.09);
+  [-1, 0, 1].forEach(sg => rbox(0.016, 0.10, 0.09, 0.004, M.brass, shelfX + sg*(shelfW/2 - 0.10), shelfY - 0.062, dz + 0.09));
+  const SHOW_SHELF_ITEMS = false;   // 收起來（加融 2026/12/16 01:18 要清空），之後想放再打開
+  if (SHOW_SHELF_ITEMS) {
   const bookCols = [0xb9675a, 0x7d92a8, 0xd8b98a, 0x8d9a78];
   let bx = shelfX - 0.24;
   bookCols.forEach((c, i) => {
@@ -1531,6 +1553,7 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
   });
   plush(M.sage, M.paint, 0.85, shelfX + 0.06, shelfY + 0.014, dz + 0.10);
   plush(M.rose, M.plush, 0.7, shelfX + 0.17, shelfY + 0.014, dz + 0.09);
+  }
 
   /* 地垫 + 一摞书 + 拖鞋 */
   /* 2026/12/15 l：加融「拖鞋跟坐墊我都想收掉，但是不是刪除喔，是收起來，因為造型太差了」。
@@ -3305,7 +3328,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216e' });
+  const UNI = createUniform({ THREE, ver: '20261216f' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
@@ -3455,7 +3478,7 @@ window.__walk = walkTo;
     { name: '床',   x0: BED.x - BED.w / 2, x1: BED.x + BED.w / 2, z0: BED.z - BED.l / 2, z1: BED.z + BED.l / 2 },
     { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
     { name: '椅子', x0: CHAIR.x - 0.23, x1: CHAIR.x + 0.23, z0: CHAIR.z - 0.23, z1: CHAIR.z + 0.23 },
-    { name: '衣櫃', x0: 0.95 - 0.35, x1: 0.95 + 0.35, z0: WZ - 0.18, z1: WZ + 0.18 },
+    { name: '衣櫃', x0: WARD.x - 0.35, x1: WARD.x + 0.35, z0: WZ - 0.18, z1: WZ + 0.18 },
     { name: '落地燈', x0: -1.62 - SHIFT - 0.17, x1: -1.62 - SHIFT + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
@@ -3490,7 +3513,7 @@ window.__walk = walkTo;
       '地毯中間': { name: '地毯中間', x: 0.02, z: 0.55 },
       '房間中間': { name: '房間中間', x: 0.00, z: 0.00 },
       '床邊':     { name: '床邊', x: BED.x, z: BED.z + BED.l / 2 + 0.34 },
-      '衣櫃前':   { name: '衣櫃前', x: 0.95, z: WZ + 0.18 + 0.42 },
+      '衣櫃前':   { name: '衣櫃前', x: WARD.x, z: WZ + 0.18 + 0.42 },
       '椅子旁':   { name: '椅子旁', x: CHAIR.x + 0.34, z: CHAIR.z },
       '開關前':   { name: '開關前', x: SWITCH.x, z: dz + SWITCH.stand },
       '前片門前': { name: '前片門前', x: lx + 0.35, z: DOOR_ZC },
@@ -3511,7 +3534,7 @@ window.__walk = walkTo;
       { name: '床', x: BED.x, z: BED.z },
       { name: '書桌', x: DESK.x, z: DESK.z },
       { name: '椅子', x: CHAIR.x, z: CHAIR.z },
-      { name: '衣櫃', x: 0.95, z: WZ },
+      { name: '衣櫃', x: WARD.x, z: WZ },
       { name: '落地燈', x: -1.62 - SHIFT, z: 0.86 },
       { name: '地毯中心', x: 0.02, z: 0.55 },
       { name: '門（後牆）', x: DOOR.x, z: ZC - ROOM.d / 2 },
