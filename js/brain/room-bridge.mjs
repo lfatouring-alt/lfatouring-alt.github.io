@@ -275,12 +275,19 @@ export function attachRoom(win, { registry } = {}) {
         const e = byId(target);
         if (!e || !e.int) return { ok: false, reason: 'not_switchable' };
         const it = e.int;
+        if (it.stand) {                              // 2026/12/15 u：有固定站位（頂燈 → 門旁牆上開關前面）：走到那裡、面向牆，再按
+          const ds = Math.hypot(it.stand.x - state.pos.x, it.stand.z - state.pos.z);
+          if (ds > 0.12) { walkTo(it.stand.x, it.stand.z); await await_(() => !state.walking, 12000, signal); }
+          state.faceWant = it.stand.face; win.__poke?.();
+          await await_(() => Math.abs(Math.atan2(Math.sin(state.facing - it.stand.face), Math.cos(state.facing - it.stand.face))) < 0.3, 2500, signal);
+        } else {
         const d = Math.hypot(e.at.x - state.pos.x, e.at.z - state.pos.z);
         if (d > it.reach) {                          // 够不着 → 屋子自己走过去，大脑不管距离
           const dx = state.pos.x - e.at.x, dz = state.pos.z - e.at.z;
           const len = Math.hypot(dx, dz) || 1;
           walkTo(e.at.x + dx / len * 0.55, e.at.z + dz / len * 0.55);
           await await_(() => !state.walking, 8000, signal);
+        }
         }
         if (wantState) {
           const want = wantState === 'on';
