@@ -19,7 +19,7 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216k';
+import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216l';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -70,7 +70,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216k', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261216l', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -107,6 +107,16 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     screen.light.intensity = SCREEN_LIGHT * screen.k;
   }
   function tickScreen(){ applyScreen(false); }
+  /* 2026/12/16 l：App 畫面（燈條 App）暫時蓋在螢幕上，ms 毫秒後換回桌布；換貼圖不用重編著色器。 */
+  let wallTex = null, appTimer = 0;
+  function showApp(tex, ms){
+    if (!screen.ready || !tex) return false;
+    if (!wallTex) wallTex = screen.mat.map;
+    screen.mat.map = tex; screen.on = true;
+    clearTimeout(appTimer);
+    appTimer = setTimeout(() => { if (screen.mat && wallTex) screen.mat.map = wallTex; window.__poke && window.__poke(); }, ms || 12000);
+    return true;
+  }
 
   /* 收在手機架上：直立、照架子後仰 tilt、螢幕朝椅子，底邊落在底座上、背面靠著背板。
    * 數字對著 world.mjs 裡架子的尺寸算：背板底部前緣在架子座標 (0, 0.0068, 0.0016)。 */
@@ -299,6 +309,6 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     api: { parkAt: (where) => { parkSpot = where === 'bedside' ? 'bedside' : 'desk'; if (!state.phone) { if (parkSpot === 'bedside') parkBedside(); else park(); } return parkSpot; },
       parkedAt: () => (state.phone ? null : parkSpot),
       set: setPhone, setRaised, raised: () => (state.phone ? up : null), holding: () => !!state.phone, ready: () => ready, measure, scale: () => k, obj: () => obj,
-      setScreen, screenOn: () => screen.on, screenReady: () => screen.ready },
+      setScreen, screenOn: () => screen.on, screenReady: () => screen.ready, showApp },
   };
 }

@@ -28,20 +28,21 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216k';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216l';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216k';
-import { createOutsideView } from './outside.mjs?v=20261216k';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216k';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216l';
+import { createOutsideView } from './outside.mjs?v=20261216l';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216l';
+import { createStrip } from './ledstrip.mjs?v=20261216l';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216k';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216k';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216l';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216l';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216k';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216l';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -704,7 +705,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216k',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216l',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -935,6 +936,7 @@ if (SLIDING_DOOR) {
   rbox(WALL_T + 0.01, FW.bottom, FW.w + 2 * DOOR_F, 0.003, M_ALU, xm, FW.bottom / 2, FW.z);
   [lx - 0.032, lx - 0.068].forEach(tx => rbox(0.006, 0.008, FW.w, 0.002, M_ALU, tx, FW.bottom + 0.004, FW.z));
   const glassMat = new THREE.MeshBasicMaterial({ map: REF.glassTex || null, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  REF.slideGlassMat = glassMat;   // 2026/12/16 l 燈條倒影
   function slidePanel(xp, zp, handle){
     const g = new THREE.Group();
     const H = FW.h - 0.004, Wp = PANEL_W, S = 0.022, Rh = 0.026, D = 0.03;   // 2026/12/16：活動片的框收細（立框 0.042 → 0.022、上下橫框 0.05 → 0.026），玻璃面積去補；外框 DOOR_F 不動
@@ -1060,7 +1062,28 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, ZC, M.wallB);
   /* 2026/12/16：前牆內面的踢腳線和頂角線，跟前牆一起淡出 */
   const fs = sk(ROOM.w, 0.03, 0, Z_FRONT - 0.015), fc = cr(ROOM.w, 0.06, 0, Z_FRONT - 0.03);
   [fs, fc].forEach(m => { if (m && m.isMesh) m.userData.wallSide = 'F'; });
+  /* 2026/12/16 l：加融「右牆補一條踢腳板讓四面一致」（燈條要躺在上面）。跟右牆一起淡出。衣櫃頂冠離牆剛好 3 公分，踢腳板塞得進去。 */
+  const rsb = sk(0.03, ROOM.d, ROOM.w/2 - 0.015, ZC);
+  if (rsb && rsb.isMesh) rsb.userData.wallSide = 'R';
 }
+
+/* 2026/12/16 l：地板一圈 RGB 燈條（js/room/ledstrip.mjs，著色器藏光）。燈條中心線：踢腳板頂面、離牆 0.026、y 0.072。
+ * 斷點：大門（門框外再留 2 公分）、落地拉門（框外 3 公分）、衣櫃（櫃底是封閉的底踢腳，不透光，所以衣櫃背後和底下都不放）。 */
+const STRIP = (() => {
+  const o = 0.026, xl = lx + o, xr = ROOM.w/2 - o, zb = dz + o, zf = Z_FRONT - o;
+  const d0 = DOOR.x - DOOR.w/2 - 0.0465 - 0.02, d1 = DOOR.x + DOOR.w/2 + 0.0465 + 0.02;
+  const wl = WARD.x - (WARD.w + 0.045)/2 - 0.02, wf = dz + 0.03 + WARD.d + 0.02 + 0.02;
+  const segs = [
+    [xl, zb, d0, zb, 0, 1],                                    // B1 後牆左半（從床頭板後面穿過）
+    [d1, zb, wl, zb, 0, 1],                                    // B2 後牆右半，停在衣櫃左邊
+    [xr, wf, xr, zf, -1, 0],                                   // R 右牆（新補的踢腳板），衣櫃前緣到前牆，從桌子後面 0.12 的縫通過
+    [xr, zf, xl, zf, 0, -1],                                   // F 前牆（鏡頭那面，平常看不到牆，但光照得到地板和家具）
+    [xl, zf, xl, FLOOR_WINDOW ? FW.z1 + 0.03 : zb, 1, 0],      // L2 左牆前半，到拉門前框
+    [xl, FLOOR_WINDOW ? FW.z0 - 0.03 : zb, xl, zb, 1, 0],      // L1 左牆後半
+  ];
+  return createStrip({ THREE, scene, getState: () => state, DAY, segs, room: { hx: ROOM.w/2 + 0.02, z0: dz - 0.02, z1: Z_FRONT + 0.02, h: ROOM.h + 0.05 } });
+})();
+if (REF.slideGlassMat) STRIP.patchReflect(REF.slideGlassMat, 'glass');
 
 /* ---------------- 家具（尺寸没动，一个数都没改） ---------------- */
 const FURN = [];
@@ -1339,7 +1362,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216k');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216l');
   });
   async function msManifest(){
     try {
@@ -1354,7 +1377,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216k'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216l'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1387,6 +1410,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   glow2.position.set(0, FR_Y, 0.035); mon.add(glow2);
   glow2.target.position.set(0, FR_Y, 1.03); mon.add(glow2.target);
   REF.monGroup = mon; REF.monScreen = scrMat; REF.monLight = glow2;
+  STRIP.patchReflect(scrMat, 'mon');   // 2026/12/16 l 螢幕映一點燈條
   mon.position.set(0, DESK.top, -0.10);   // 2026/12/15 j：對準 desk:1 座位正前方（桌子局部 x=0）
   mon.rotation.y = 0.10 + Math.PI;   // 轉 180 度：原本螢幕朝牆、背面對椅子，改成螢幕朝椅子
   g.add(mon);
@@ -1624,7 +1648,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216k';
+  const FRAME_VER = '?v=20261216l';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2990,6 +3014,7 @@ function doorTargetZ(p){
 
 function animateInts(dt){
   tickDaylight(dt);
+  STRIP.tick(dt);   // 2026/12/16 l 燈條
   if(REF.wallClock){   // 2026/12/14 掛鐘的藏光和日月窗小燈：跟著窗外亮暗和三盞燈（值沒變就直接返回）
     const lamps = Math.min(1, (REF.lampLight ? REF.lampLight.intensity / 1.15 * 0.5 : 0)
       + (REF.pendantLight ? REF.pendantLight.intensity / PEND_I * 0.8 : 0)
@@ -3118,6 +3143,7 @@ function _viewSig(){
   s += cam.fov.toFixed(2) + '|' + state.pos.x.toFixed(3) + ',' + state.pos.z.toFixed(3) + ',' + state.facing.toFixed(3) + ',' + state.poseName + ',' + (state.phone ? 1 : 0) + (state.phoneRaised ? 1 : 0) + '|';
   for (const it of (window.__INTS || [])) s += it.on ? 1 : 0;
   s += (REF.railRgbOn ? 1 : 0) + REF.railRgbColor;
+  s += '|' + STRIP.ctl.sig();   // 2026/12/16 l
   try { s += '|' + (window.__CLOTHES ? window.__CLOTHES.describe() + JSON.stringify(window.__CLOTHES.colors()) : ''); } catch {}
   return s + '|' + DAY.k.toFixed(3) + '|' + (vrm ? 1 : 0) + '|' + scene.children.length;
 }
@@ -3269,6 +3295,9 @@ function tick(){
   renderer.render(scene, cam);
   window.__frames = (window.__frames || 0) + 1;
 }
+STRIP.patchAll();   // 2026/12/16 l：第一次畫之前補好，不用重編
+setInterval(() => STRIP.patchAll(), 2000);   // 後來才載入的（手機、窗外…）補上；已補過的直接跳過
+window.__strip = STRIP.ctl;
 tick();
 
 
@@ -3352,6 +3381,7 @@ tick();
       if (!m.isMesh || !m.userData.wallSide) return;
       if (m.userData.wallSide === 'L') return;   // 2026/12/15 ze：加融 20:07 左牆（落地窗那面）不淡出、不隱藏，一直是實牆
       m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 1;
+      STRIP.patch(m.material);   // 2026/12/16 l：複製出來的材質沒有補丁，補上燈條
       WALLS.push({ m, side: m.userData.wallSide, o: 1 });
     });
   }
@@ -3514,7 +3544,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216k' });
+  const UNI = createUniform({ THREE, ver: '20261216l' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;

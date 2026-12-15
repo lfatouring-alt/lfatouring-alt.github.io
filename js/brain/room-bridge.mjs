@@ -379,6 +379,34 @@ export function attachRoom(win, { registry } = {}) {
       },
     },
     {
+      /* 2026/12/16 l 地板燈條：用手機 App 調。要先拿著手機（look_phone，手機 held），沒拿回 need_phone；拿著但放低就先舉起來看。
+       * 有給的才改：power 開關、color 九色、mode 模式、bright 亮度 1～5。App 畫面會在她手機螢幕上顯示 12 秒。 */
+      name: 'set_strip',
+      description: '用手機 App 調地板一圈的燈條：開關、顏色（紅橙黃綠青藍紫粉暖白）、模式（單色固定／單色呼吸／多色循環呼吸）、亮度 1～5。要先拿著手機。',
+      intent: '調燈條',
+      schema: {
+        power: { type: 'enum', values: ['on', 'off'], required: false },
+        color: { type: 'enum', values: ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'warm'], required: false },
+        mode: { type: 'enum', values: ['solid', 'breathe', 'cycle'], required: false },
+        bright: { type: 'int', min: 1, max: 5, required: false },
+      },
+      run: (w, { power, color, mode, bright }) => {
+        const S = win.__strip, P = win.__phone;
+        if (!S) return { ok: false, reason: 'unsupported', by: 'room', message: '燈條還沒準備好' };
+        if (!P || !P.holding || !P.holding()) return { ok: false, reason: 'need_phone', by: 'room', message: '要先拿著手機（look_phone）才能用 App 調燈條' };
+        if (power === undefined && color === undefined && mode === undefined && bright === undefined) return { ok: false, reason: 'missing_arg', by: 'her', message: '要給 power、color、mode、bright 其中至少一個' };
+        if (P.raised && P.raised() === false) P.setRaised(true);
+        const a = {};
+        if (power !== undefined) a.on = power === 'on';
+        if (color !== undefined) a.color = color;
+        if (mode !== undefined) a.mode = mode;
+        if (bright !== undefined) a.bright = bright;
+        S.set(a);
+        try { P.showApp && P.showApp(S.appTexture(), 12000); } catch {}
+        return { ok: true, effect: '用手機 App 調好燈條：' + S.text() };
+      },
+    },
+    {
       name: 'stand_up',
       description: '站起来（从床上、椅子上、桌前）',
       intent: '站起来',

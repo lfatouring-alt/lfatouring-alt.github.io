@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261216k';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261216l';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261216k';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216k';
+import { createRegistry } from './js/brain/actions.mjs?v=20261216l';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216l';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport } from './js/relay.mjs?v=20261216k';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport } from './js/relay.mjs?v=20261216l';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1483,6 +1483,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           done.push(label + ':' + (on ? 'on' : 'off'));
         };
         if (sn.lamps) for (const k of [1, 2, 3, 4]) setInt(LAMP_LABEL[k], sn.lamps[k]);
+        if (sn.strip && typeof sn.strip === 'object' && window.__strip) { window.__strip.restore(sn.strip); done.push('strip:' + (sn.strip.on ? 'on' : 'off') + '/' + sn.strip.color + '/' + sn.strip.mode + '/' + sn.strip.bright); }   // 2026/12/16 l 地板燈條
         if (sn.railRgb && typeof sn.railRgb === 'object' && window.__railRgb) { window.__railRgb.restore(!!sn.railRgb.on, sn.railRgb.color); done.push('railRgb:' + (sn.railRgb.on ? 'on' : 'off') + '/' + window.__railRgb.color()); }   // 2026/12/16 k 陽台燈 RGB 那一路
         if (sn.balconyDoor !== undefined) {   // 2026/12/15 w 陽台拉門："open" | "closed"；2026/12/15 y 也可以寫 {front, back}，各是 "closed" | "half" | "full"（兩片都開時只留前片）
           const bd = sn.balconyDoor, di = (window.__INTS || []).find(i => i.label === '阳台门');
@@ -1548,6 +1549,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         pose, walking: !!S.walking || !!S.pending,
         lamps: { 1: on('顶灯'), 2: on('台灯'), 3: on('落地灯'), 4: on('扶手灯') },
         railRgb: window.__railRgb ? { on: window.__railRgb.on(), color: window.__railRgb.color() } : undefined,   // 2026/12/16 k
+        strip: window.__strip ? window.__strip.state() : undefined,   // 2026/12/16 l 地板燈條 {on, color, mode, bright}
         monitor: on('电脑屏幕'), curtain: on('窗帘') ? 'open' : 'closed', lampTone: window.__lampTone ? window.__lampTone.get() : null,
         balconyDoor: di && di.door ? di.door.state() : (on('阳台门') ? 'open' : 'closed'),
         outfit: C && C.outfit ? C.outfit() : null, outfitColors: C && C.colors ? C.colors() : null, clothes: C && C.state ? C.state() : null,
