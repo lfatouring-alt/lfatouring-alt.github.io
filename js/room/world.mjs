@@ -27,19 +27,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215r';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215s';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215r';
-import { createOutsideView } from './outside.mjs?v=20261215r';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215r';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215s';
+import { createOutsideView } from './outside.mjs?v=20261215s';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215s';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215r';
+import { createPerf } from './perf.mjs?v=20261215s';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215r';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215s';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -96,7 +96,14 @@ const CAM_HOME = { p:[0, 1.34, 3.35], t:[0.05, 0.62, -0.35], fov:38 };
 let FIT = 1;
 function fitFactor(){
   const a = innerWidth / innerHeight;
-  return a < 0.9 ? Math.min(1.34, 0.9 / Math.max(a, 0.5)) : 1;
+  const port = a < 0.9 ? Math.min(1.34, 0.9 / Math.max(a, 0.5)) : 1;
+  /* 2026/12/15 s：房間加寬到 5.04。規則：床尾那一排（z = BED.z + BED.l/2 = 0.45，靠兩側牆的家具最前緣）
+   * 左右牆內面再多留 0.1 公尺都要進得了畫面。需要的相機到那一排的距離 = (房寬/2 + 0.1) / (tan(fov/2)·畫面寬高比)，
+   * FIT 乘的是相機 z，所以換算成 FIT。舊的 3.8 寬房間在 2:1 的畫面上算出來剛好 ≈ 1（跟以前一樣），房間越寬、畫面越方，退得越多，上限 1.6。 */
+  const zRow = BED.z + BED.l / 2;
+  const Dreq = (ROOM.w / 2 + 0.1) / (Math.tan(THREE.MathUtils.degToRad(38 / 2)) * a);
+  const wide = (Dreq + zRow) / CAM_HOME.p[2];
+  return Math.min(1.6, Math.max(port, wide, 1));
 }
 /* ---------------- 程序化贴图 ---------------- */
 function cvsTex(w, h, draw, rx, ry){
@@ -135,7 +142,7 @@ TEX.floor = cvsTex(512, 512, (g, w, h) => {
     g.fillStyle = 'rgba(92,60,38,.42)'; g.fillRect(0, y + ph - 1.6, w, 1.6);  // 横缝
     g.fillRect((r * 181) % w, y, 1.6, ph);                                    // 竖缝
   }
-}, 3.2, 3.2);
+}, 3.2 * ROOM.w / ROOM_W0, 3.2);   // 2026/12/15 s：房間加寬，橫向重複數跟著放大，木板大小不變
 
 /* 墙：米色壁纸，竖条暗纹 + 细颗粒 */
 TEX.wall = cvsTex(256, 256, (g, w, h) => {
@@ -186,10 +193,15 @@ TEX.shadow = cvsTex(128, 128, (g, w, h) => {
 TEX.shadow.wrapS = TEX.shadow.wrapT = THREE.ClampToEdgeWrapping;
 TEX.rug.wrapS = TEX.rug.wrapT = THREE.ClampToEdgeWrapping;
 
+/* 後牆壁紙：共用同一張圖，只把橫向重複數放大（房間加寬 ROOM.w / 3.8），條紋粗細才不會被拉寬 */
+TEX.wallBack = TEX.wall.clone();
+TEX.wallBack.repeat.set(ROOM.w / ROOM_W0, 1);
+TEX.wallBack.needsUpdate = true;
+
 /* ---------------- 材质 ---------------- */
 const M = {
   floor:  new THREE.MeshStandardMaterial({ map: TEX.floor, roughness:.86 }),
-  wall:   new THREE.MeshStandardMaterial({ map: TEX.wall,  roughness:.96 }),
+  wall:   new THREE.MeshStandardMaterial({ map: TEX.wallBack, roughness:.96 }),   // 2026/12/15 s：後牆專用，橫向重複跟著加寬，壁紙條紋粗細不變
   wallB:  new THREE.MeshStandardMaterial({ map: TEX.wall,  roughness:.96, color:0xf3e9dc }),
   trim:   new THREE.MeshStandardMaterial({ color:0xfbf3e8, roughness:.5 }),
   wood:   new THREE.MeshStandardMaterial({ color:0x9c6f49, roughness:.62 }),
@@ -227,8 +239,8 @@ const hemi = new THREE.HemisphereLight(0xfff7ee, 0x6b6158, 0.70);
 scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(0xffc98f, 2.7);
-sun.position.set(-4.6, 2.9, 1.05);
-sun.target.position.set(0.75, 0.30, -0.65);
+sun.position.set(-4.6 - SHIFT, 2.9, 1.05);          // 2026/12/15 s：左牆外推 SHIFT，太陽跟著外推，光束穿過窗的角度和位置跟以前一樣
+sun.target.position.set(0.75 - SHIFT, 0.30, -0.65);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = .5;  sun.shadow.camera.far = 14;
@@ -524,7 +536,7 @@ if (!FLOOR_WINDOW) {
     scene.add(glass);
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215r' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215s' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -746,7 +758,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215r');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215s');
   });
   async function msManifest(){
     try {
@@ -761,7 +773,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215r'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215s'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -915,9 +927,9 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   b2.position.y = 1.17; g.add(b2);
   const lp2 = new THREE.PointLight(0xffc89a, 1.25, 2.4, 2);
   lp2.position.set(0, 1.15, 0); g.add(lp2);
-  g.position.set(-1.62, 0, 0.86);
+  g.position.set(-1.62 - SHIFT, 0, 0.86);   // 2026/12/15 s：靠左牆，跟左牆一起外推
   scene.add(g);
-  softShadow(0.34, 0.34, -1.62, 0.86, .6);
+  softShadow(0.34, 0.34, -1.62 - SHIFT, 0.86, .6);
   REF.floorOn = true; REF.floorGroup = g; REF.floorLight = lp2; REF.floorBulb = b2;
   // 注意：这里不能直接 interactable()——那是后面才声明的，INTS 还在 TDZ 里。
   // 引用先存进 REF，等互动内核跑起来再登记。
@@ -962,8 +974,8 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     grp.position.set(x, y, dz + 0.017);
     scene.add(grp);
   }
-  frame(-1.02, 1.44, 0.24, 0.30, ARTS[0]);
-  frame(-0.70, 1.40, 0.19, 0.24, ARTS[1]);
+  frame(-1.02 - SHIFT, 1.44, 0.24, 0.30, ARTS[0]);   // 2026/12/15 s：掛在床頭上方，跟床一起往左牆移 SHIFT
+  frame(-0.70 - SHIFT, 1.40, 0.19, 0.24, ARTS[1]);
 
   /* 贴上去的海报（没有框、一点点歪）—— "住着的人"的痕迹 */
   /* 2026/12/15 n：加融「衣櫃旁邊牆上的紙有看到嗎 可以單獨拿掉就拿掉吧」。收起來不是刪除，程式碼保留，旗標改 true 就回來。 */
@@ -2557,7 +2569,7 @@ window.__walk = walkTo;
     { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
     { name: '椅子', x0: CHAIR.x - 0.23, x1: CHAIR.x + 0.23, z0: CHAIR.z - 0.23, z1: CHAIR.z + 0.23 },
     { name: '衣櫃', x0: 0.95 - 0.35, x1: 0.95 + 0.35, z0: WZ - 0.18, z1: WZ + 0.18 },
-    { name: '落地燈', x0: -1.62 - 0.17, x1: -1.62 + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
+    { name: '落地燈', x0: -1.62 - SHIFT - 0.17, x1: -1.62 - SHIFT + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
   const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
@@ -2596,7 +2608,7 @@ window.__walk = walkTo;
       { name: '書桌', x: DESK.x, z: DESK.z },
       { name: '椅子', x: CHAIR.x, z: CHAIR.z },
       { name: '衣櫃', x: 0.95, z: WZ },
-      { name: '落地燈', x: -1.62, z: 0.86 },
+      { name: '落地燈', x: -1.62 - SHIFT, z: 0.86 },
       { name: '地毯中心', x: 0.02, z: 0.55 },
       { name: '門（後牆）', x: DOOR.x, z: -ROOM.d / 2 },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
