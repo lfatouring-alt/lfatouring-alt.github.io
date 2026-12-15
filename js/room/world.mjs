@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zf';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215zg';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215zf';
-import { createOutsideView } from './outside.mjs?v=20261215zf';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215zf';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215zg';
+import { createOutsideView } from './outside.mjs?v=20261215zg';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215zg';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215zf';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zf';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261215zg';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261215zg';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215zf';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215zg';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -371,6 +371,122 @@ function rbox(w, h, d, r, mat, x, y, z, parent){
   return m;
 }
 
+
+/* ========== 2026/12/15 zg：Panasonic 星光（WTDFP5152K＋WTDF6101W）造型的牆壁開關 ==========
+ * 座標：做在局部座標，背面貼牆 z=0、正面朝 +z、中心在原點；放到牆上再轉方向。單位公尺。
+ *  面板：70 × 120 × 9.5 mm，正面平、靠邊圓圓捲下去貼牆；底邊中間一個撬蓋小缺口。開口 43.2 × 92.2。
+ *  按鍵：一整片 42.6 × 91 左右翹的蹺蹺板，翹高那側約高出面板 5 mm（離牆最高約 14.7 mm），另一側幾乎齊平；中線兩個小圓點。
+ *  材質：面板＝淡紫電鍍的髮絲紋金屬；按鍵＝香檳金髮絲紋金屬。場景本身沒有環境貼圖，金屬要有東西可以反射，
+ *        所以這兩種材質自己帶一張暖色室內的小環境圖（只給它們用，不動 scene.environment）。
+ *  夜光：翹高那側的長邊一條橘色光帶，關燈時亮（開燈時那一側壓下去，光帶跟著沉下去）。 */
+let STAR = null;
+function starAssets(){
+  if(STAR) return STAR;
+  const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+  // 髮絲紋：直向的細長亮暗線（貼圖 v 方向＝牆面上下）
+  const hc = mk(512, 1024, (g, w, h) => {
+    g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, w, h);
+    for(let i = 0; i < 3600; i++){
+      const x = Math.random() * w, y0 = Math.random() * h, len = 120 + Math.random() * 760, v = 90 + Math.random() * 165 | 0;
+      g.strokeStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.14 + Math.random() * 0.50) + ')'; g.lineWidth = 0.5 + Math.random() * 0.9;
+      [0, -h].forEach(o => { g.beginPath(); g.moveTo(x, y0 + o); g.lineTo(x + (Math.random() - .5) * 0.6, y0 + o + len); g.stroke(); });
+    }
+  });
+  const hair = new THREE.CanvasTexture(hc);
+  hair.wrapS = hair.wrapT = THREE.RepeatWrapping; hair.anisotropy = ANISO; hair.repeat.set(1 / 0.07, 1 / 0.12);   // 貼圖一張＝70 × 120 mm
+  // 暖色室內環境圖（等距長方）：上亮下暗、牆面一圈明暗相間、幾塊柔光面板（窗、燈）
+  const ec = mk(512, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#fff6e6'); gr.addColorStop(.30, '#f4e8d2'); gr.addColorStop(.5, '#e6d7bf'); gr.addColorStop(.62, '#d2b88f'); gr.addColorStop(1, '#8f7656');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for(let i = 0; i < 8; i++){ const x = i * w / 8 + Math.random() * 20; g.fillStyle = i % 2 ? 'rgba(255,248,235,.20)' : 'rgba(60,45,30,.16)'; g.fillRect(x, h * .25, w / 16, h * .5); }
+    g.fillStyle = 'rgba(255,252,244,.95)'; g.fillRect(w * .70, h * .30, w * .09, h * .22);   // 窗
+    g.fillStyle = 'rgba(255,240,215,.9)'; g.fillRect(w * .20, h * .08, w * .10, h * .10);     // 燈
+    g.fillStyle = 'rgba(255,236,205,.75)'; g.fillRect(w * .45, h * .34, w * .05, h * .18);
+    g.fillStyle = 'rgba(255,246,224,.95)'; g.fillRect(w * .66, h * .56, w * .16, h * .14);   // 地上曬到的一塊光
+    g.fillStyle = 'rgba(40,28,18,.55)'; g.fillRect(w * .52, h * .58, w * .06, h * .16);       // 家具的暗面
+    g.filter = 'blur(6px)'; g.drawImage(g.canvas, 0, 0); g.filter = 'none';
+  });
+  const env = new THREE.CanvasTexture(ec); env.mapping = THREE.EquirectangularReflectionMapping; env.colorSpace = THREE.SRGBColorSpace;
+  const hairData = hair.clone(); hairData.colorSpace = THREE.NoColorSpace; hairData.needsUpdate = true;
+  const plateM = new THREE.MeshPhysicalMaterial({ color: 0xcbb6e2, metalness: 1, roughness: 0.38, roughnessMap: hairData, bumpMap: hairData, bumpScale: 0.6,
+    anisotropy: 0.8, anisotropyRotation: Math.PI / 2, iridescence: 0.35, iridescenceIOR: 1.55, iridescenceThicknessRange: [180, 420], envMap: env, envMapIntensity: 1.0 });
+  const keyM = new THREE.MeshPhysicalMaterial({ color: 0xe6cb92, metalness: 1, roughness: 0.28, roughnessMap: hairData, bumpMap: hairData, bumpScale: 0.5,
+    anisotropy: 0.7, anisotropyRotation: Math.PI / 2, envMap: env, envMapIntensity: 1.0 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.8, metalness: 0.1 });
+  const dotM = new THREE.MeshPhysicalMaterial({ color: 0xcdb07a, metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.0 });
+  const hg = mk(64, 64, (g, w, h) => {   // 光暈：左邊（靠按鍵那側）最亮，往右變淡；上下兩端也淡出
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,150,60,1)'); gr.addColorStop(.3, 'rgba(255,120,40,.45)'); gr.addColorStop(1, 'rgba(255,110,30,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    const vg = g.createLinearGradient(0, 0, 0, h); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(.15, 'rgba(0,0,0,1)'); vg.addColorStop(.85, 'rgba(0,0,0,1)'); vg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  });
+  const haloTex = new THREE.CanvasTexture(hg); haloTex.colorSpace = THREE.SRGBColorSpace;
+  STAR = { plateM, keyM, darkM, dotM, haloTex, env };
+  return STAR;
+}
+function starRRect(w, h, r){
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
+}
+function createStarlightSwitch(){
+  const A = starAssets(), g = new THREE.Group();
+  const PW = 0.070, PH = 0.120, PD = 0.0095, B = 0.0025, OW = 0.0432, OH = 0.0922;
+  const add = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; (parent || g).add(m); return m; };
+  // 面板：外形比成品小一圈（倒角會往外長 B）；底邊中間一個撬蓋缺口；開口在面板正面邊緣會往下捲，另外用下面的襯套把開口邊修成利落的直邊
+  const sw = PW - 2 * B, sh = PH - 2 * B, r = 0.0004, x0 = -sw / 2, y0 = -sh / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(x0 + r, y0); shape.lineTo(-0.0065, y0); shape.quadraticCurveTo(-0.0050, y0 + 0.0013, 0, y0 + 0.0013); shape.quadraticCurveTo(0.0050, y0 + 0.0013, 0.0065, y0);
+  shape.lineTo(x0 + sw - r, y0); shape.quadraticCurveTo(x0 + sw, y0, x0 + sw, y0 + r); shape.lineTo(x0 + sw, y0 + sh - r);
+  shape.quadraticCurveTo(x0 + sw, y0 + sh, x0 + sw - r, y0 + sh); shape.lineTo(x0 + r, y0 + sh); shape.quadraticCurveTo(x0, y0 + sh, x0, y0 + sh - r);
+  shape.lineTo(x0, y0 + r); shape.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const hole = starRRect(OW + 2 * B, OH + 2 * B, 0.001); shape.holes.push(hole);
+  const pg = new THREE.ExtrudeGeometry(shape, { depth: PD - 2 * B, bevelEnabled: true, bevelSize: B, bevelThickness: B, bevelSegments: 6, curveSegments: 4 });
+  pg.translate(0, 0, B);
+  add(pg, A.plateM, 0, 0, 0);
+  // 開口襯套：內緣 43.2 × 92.2，頂面跟面板正面齊平，蓋住開口邊的圓角
+  const ring = starRRect(OW + 2 * B, OH + 2 * B, 0.001); ring.holes.push(starRRect(OW, OH, 0.0008));
+  add(new THREE.ExtrudeGeometry(ring, { depth: PD, bevelEnabled: false, curveSegments: 4 }), A.plateM, 0, 0, 0);
+  // 開口底：暗色（縫裡的陰影）
+  add(new THREE.PlaneGeometry(OW + 0.001, OH + 0.001), A.darkM, 0, 0, 0.0035);
+  // 按鍵：圍著中線轉；翹高那側（+x）高出面板約 5 mm
+  const KW = 0.0426, KH = 0.0910, KT = 0.0030, KB = 0.0008;
+  const key = new THREE.Group(); key.position.set(0, 0, 0.0110); g.add(key);
+  const kg = new THREE.ExtrudeGeometry(starRRect(KW - 2 * KB, KH - 2 * KB, 0.0006), { depth: KT - 2 * KB, bevelEnabled: true, bevelSize: KB, bevelThickness: KB, bevelSegments: 4, curveSegments: 3 });
+  kg.translate(0, 0, -(KT - 2 * KB) / 2);
+  add(kg, A.keyM, 0, 0, 0, key);
+  // 兩個小圓點（中線上，微微凸起）
+  const dg = new THREE.CylinderGeometry(0.00075, 0.00075, 0.0004, 14); dg.rotateX(Math.PI / 2);
+  [0.030, -0.030].forEach(y => add(dg, A.dotM, 0, y, KT / 2 + 0.0001, key));
+  // 夜光：翹高那側（+x）長邊的橘色光帶，頂面一條＋側面一條
+  const indM = new THREE.MeshBasicMaterial({ color: 0xff8a2e, toneMapped: false });
+  const stripTop = add(new THREE.PlaneGeometry(0.0011, 0.082), indM, KW / 2 - 0.0013, 0, KT / 2 + 0.00025, key);
+  const sideG = new THREE.PlaneGeometry(KT * 0.8, 0.084); sideG.rotateY(Math.PI / 2);
+  const stripSide = add(sideG, indM, KW / 2 + KB + 0.00012, 0, 0, key);
+  [stripTop, stripSide].forEach(m => { m.castShadow = false; m.receiveShadow = false; });
+  // 光暈：灑在面板上、靠翹高那側的長邊（按鍵翹起來會把裡面的光擋住，所以只會漏在面板上）
+  const haloM = new THREE.MeshBasicMaterial({ map: A.haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const halo = add(new THREE.PlaneGeometry(0.0125, 0.088), haloM, OW / 2 + 0.0125 / 2 + 0.0004, 0, PD + 0.0005); halo.castShadow = false; halo.receiveShadow = false;
+  halo.renderOrder = 2;
+  const TILT = 0.105, IND_ON = new THREE.Color(0xff8a2e);
+  key.rotation.y = -TILT;
+  /* on：燈亮著；glowK：夜光強度 0..1；envK：周圍亮度（反射用）；k：每幀追上的比例 */
+  function update(on, glowK, envK, k){
+    key.rotation.y += ((on ? TILT : -TILT) - key.rotation.y) * k;
+    const raised = key.rotation.y < -0.03;                     // 光帶那側翹起來才亮
+    const lit = raised ? glowK : 0;
+    stripTop.visible = stripSide.visible = lit > 0.02;
+    indM.color.setRGB(IND_ON.r * lit, IND_ON.g * lit, IND_ON.b * lit);
+    haloM.opacity = 0.55 * lit; halo.visible = lit > 0.02;
+    A.plateM.envMapIntensity = A.keyM.envMapIntensity = A.dotM.envMapIntensity = envK;
+  }
+  return { group: g, key, update };
+}
+
 function cyl(rt, rb, h, mat, x, y, z, parent, seg){
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 20), mat);
   m.position.set(x, y, z);
@@ -564,7 +680,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zf' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215zg' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -793,12 +909,11 @@ if (SLIDING_DOOR) {
   REF.doorFixed = slidePanel(lx - 0.068, BACK_CLOSED, false);   // 2026/12/15 y：後片也會滑
   REF.doorPanel = slidePanel(lx - 0.032, SLIDE.closedZ, true);
 
-  /* 扶手燈開關：古銅小面板（跟大門旁頂燈開關同色系），搖桿跟著開關 */
-  const M_SWB = new THREE.MeshStandardMaterial({ color: 0x4d3c2c, roughness: 0.44, metalness: 0.35 });
-  const M_SWR = new THREE.MeshStandardMaterial({ color: 0x5c4935, roughness: 0.4, metalness: 0.35 });
+  /* 扶手燈開關：2026/12/15 zg 換成國際牌星光造型（淡紫電鍍髮絲紋面板＋香檳金左右蹺蹺板按鍵），貼在左牆上朝 +x */
   const rsw = new THREE.Group();
-  rbox(0.008, RSW.s, RSW.s, 0.002, M_SWB, lx + 0.004, RSW.y, RSW.z, rsw);
-  REF.railRocker = rbox(0.006, RSW.s * 0.62, RSW.s * 0.5, 0.003, M_SWR, lx + 0.010, RSW.y, RSW.z, rsw);
+  REF.railSw = createStarlightSwitch();
+  REF.railSw.group.position.set(lx, RSW.y, RSW.z); REF.railSw.group.rotation.y = Math.PI / 2;
+  rsw.add(REF.railSw.group);
   scene.add(rsw);
   REF.railSwitch = rsw;
 }
@@ -1055,7 +1170,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215zf');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215zg');
   });
   async function msManifest(){
     try {
@@ -1070,7 +1185,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zf'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215zg'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1257,56 +1372,15 @@ const PEND_I = 1.9;   // 開燈時點光源強度（吸頂比原本吊燈離地�
   const pl = new THREE.PointLight(0xffd6a8, PEND_I, 5.5, 2);
   pl.position.set(CX, CY - T - 0.03, CZ); pg.add(pl);
 
-  /* ---- 牆上開關：Panasonic GLATIMA 螢光開關 WTGF5152，古銅色 ---- */
+  /* ---- 牆上開關：2026/12/15 zg 換成國際牌星光造型（WTDFP5152K＋WTDF6101W）：淡紫電鍍髮絲紋面板、香檳金左右蹺蹺板按鍵 ---- */
   const SW = SWITCH, swz = dz;
-  const hair = mkTex(512, 512, (g, w, h) => {              // 髮絲紋：橫向細線，亮度隨機
-    g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1500; i++) {
-      const y = Math.random() * h, x0 = Math.random() * w, len = 60 + Math.random() * 420, v = 150 + Math.random() * 100 | 0;
-      g.strokeStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.16 + Math.random() * 0.34) + ')'; g.lineWidth = 0.5 + Math.random() * 0.9;
-      [0, -w].forEach(o => { g.beginPath(); g.moveTo(x0 + o, y); g.lineTo(x0 + o + len, y + (Math.random() - .5) * 0.8); g.stroke(); });
-    }
-  }, [1 / 0.10, 1 / 0.10]);
-  hair.colorSpace = THREE.SRGBColorSpace;
-  const hairR = hair.clone(); hairR.colorSpace = THREE.NoColorSpace; hairR.needsUpdate = true;
-  const bronzeM = (col, rough) => new THREE.MeshPhysicalMaterial({ color: col, map: hair, roughnessMap: hairR, bumpMap: hairR, bumpScale: 0.25,
-    roughness: rough, metalness: 0.28, anisotropy: 0.65, anisotropyRotation: 0,
-    emissive: 0x4a3622, emissiveMap: hair });   // 沒有環境貼圖，金屬在陰影裡會死黑；補一點點自發光當作周圍反射
-  const plateM = bronzeM(0xc09566, 0.42), rockM = bronzeM(0xcea373, 0.38), gapM = new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.7, metalness: 0.2 });
-  rbox(SW.w, SW.h, 0.008, 0.002, plateM, SW.x, SW.y, swz + 0.004, pg);                         // 面板：薄、邊緣利落
-  rbox(SW.w - 0.022, SW.h - 0.022, 0.0018, 0.0012, gapM, SW.x, SW.y, swz + 0.0087, pg);         // 搖桿四周的暗縫
-  const rocker = new THREE.Group(); rocker.position.set(SW.x, SW.y, swz + 0.0098); pg.add(rocker);
-  const rw = SW.w - 0.032, rh = (SW.h - 0.036) / 2 - 0.0008;
-  [1, -1].forEach(sg => {                                                                     // 搖桿分上下兩片，中線微微凸起
-    const half = new THREE.Group(); half.rotation.x = -sg * 0.05; rocker.add(half);
-    rbox(rw, rh, 0.006, 0.0025, rockM, 0, sg * (rh / 2 + 0.0004), 0.0028, half);
-  });
-  /* 夜光指示：搖桿下半片中間一條很小的暖橘色細縫＋一圈很淡的光暈；關燈時亮，開燈時幾乎滅（見 animateInts → REF.ceilUpdate） */
-  const indM = new THREE.MeshBasicMaterial({ color: 0xff8a2e });
-  const ind = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.0055), indM);
-  ind.position.set(SW.x, SW.y - rh * 0.55, swz + 0.0098 + 0.0062 + 0.0005); pg.add(ind);
-  const haloTex = mkTex(64, 64, (g, w, h) => {
-    const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    gr.addColorStop(0, 'rgba(255,150,60,.95)'); gr.addColorStop(.35, 'rgba(255,120,40,.35)'); gr.addColorStop(1, 'rgba(255,110,30,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  });
-  haloTex.wrapS = haloTex.wrapT = THREE.ClampToEdgeWrapping;
-  const haloM = new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, depthTest: false });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), haloM);
-  halo.position.set(SW.x, SW.y - rh * 0.55, swz + 0.0098 + 0.0062 + 0.0008); halo.renderOrder = 9; pg.add(halo);
-  const indL = new THREE.PointLight(0xff8a3a, 0, 0.9, 2); indL.position.set(SW.x, SW.y - rh * 0.55, swz + 0.12); pg.add(indL);   // 夜光真的會照亮一點點面板和牆
-
-  const IND_OFF = new THREE.Color(0x3a2418), IND_ON = new THREE.Color(0xff8a2e);
+  const starC = createStarlightSwitch();
+  starC.group.position.set(SW.x, SW.y, swz); pg.add(starC.group);
   REF.ceilUpdate = (e) => {                                   // e：0（全滅）到 1（全亮）
     difM.emissiveIntensity = 1.25 * e;
     woodM.emissiveIntensity = 0.22 * e;
     const dark = 1 - 0.7 * DAY.k;                             // 白天房間亮，夜光幾乎看不見；天黑才明顯
-    const glowK = (1 - e) * dark;
-    indM.color.copy(IND_OFF).lerp(IND_ON, glowK);
-    haloM.opacity = 0.35 * glowK;
-    indL.intensity = 0.004 * glowK;
-    const want = e > 0.5 ? 0.05 : -0.05;                      // 搖桿：開＝上緣壓出來、關＝下緣壓出來
-    rocker.rotation.x += (want - rocker.rotation.x) * 0.25;
+    starC.update(e > 0.5, (1 - e) * dark, 0.40 + 0.50 * DAY.k + 0.25 * e, 0.25);   // 蹺蹺板翹向、橘色光帶、金屬反射亮度
   };
   REF.ceilUpdate(1);
   scene.add(pg);
@@ -2729,7 +2803,7 @@ function animateInts(dt){
     const tr = REF.railOn ? RAIL_I : 0;
     RG.uRail.value += (tr - RG.uRail.value) * k;
     if (!REF.railOn && RG.uRail.value < 1e-4) RG.uRail.value = 0;
-    if (REF.railRocker) REF.railRocker.rotation.z = REF.railOn ? 0.07 : -0.07;
+    if (REF.railSw) REF.railSw.update(REF.railOn, REF.railOn ? 0 : (1 - 0.7 * DAY.k), 0.40 + 0.50 * DAY.k + 0.25 * Math.min(1, RG.uRail.value / RAIL_I), 0.25);   // 2026/12/15 zg 星光開關：蹺蹺板翹向、夜光、反射亮度
   }
   if(REF.curtains.length) REF.curtains.forEach(p => {
     const t = REF.curtainOpen ? p.z1 : p.z0;
@@ -3171,7 +3245,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261215zf' });
+  const UNI = createUniform({ THREE, ver: '20261215zg' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
