@@ -118,6 +118,48 @@ export function attachRoom(win, { registry } = {}) {
   }
   const faceDesc = () => { const d = deg(state.facing); return { d, word: facingWord(d) }; };
 
+  /* 2026/12/15 y：陽台拉門。兩片都能滑，一次只開一片；half 開一半（縫約 36 公分）、full 全開（縫約 72 公分）。
+   * 先決定開哪一片（panel，沒寫或 auto 就看她站在門洞中線哪一邊），走到那一片的門前站位、面向門，再推。 */
+  const PN = { front: '前片', back: '後片' };
+  const AM = { closed: '關著', half: '開一半', full: '全開' };
+  async function doorToggle(it, args, signal){
+    const D = it.door;
+    const wantState = args.state;
+    const close = wantState === 'off' || (wantState === undefined && args.open === undefined && !!D.openPanel());
+    let p = null, amt = null;
+    if (!close) {
+      amt = args.open || 'full';
+      p = (args.panel && args.panel !== 'auto') ? args.panel : null;
+      if (!p) { const op = D.openPanel(); p = (op && (!args.panel || args.panel === 'auto') && args.open) ? op : D.choose(); }
+      it._plan = p;
+    } else {
+      it._plan = D.openPanel() || null;
+    }
+    try {
+      if (it.stand) {
+        const st = it.stand;
+        const ds = Math.hypot(st.x - state.pos.x, st.z - state.pos.z);
+        if (state.poseName !== 'stand') applyPose('stand');
+        if (ds > 0.12) { walkTo(st.x, st.z); await await_(() => !state.walking, 19000, signal); }
+        state.faceWant = st.face; win.__poke?.();
+        await await_(() => Math.abs(Math.atan2(Math.sin(state.facing - st.face), Math.cos(state.facing - st.face))) < 0.3, 4000, signal).catch(e => { if (e && e.code === 'stopped') throw e; });   // 沒轉好也照樣推門
+      }
+      const before = D.state();
+      if (close) {
+        const op = D.openPanel();
+        D.set(null, 'closed');
+        await await_(() => D.settled(), 6000, signal);
+        return { ok: true, effect: op ? ('把陽台拉門' + PN[op] + '關上了') : '陽台拉門本來就關著' };
+      }
+      D.set(p, amt);
+      await await_(() => D.settled(), 6000, signal);
+      const other = p === 'front' ? 'back' : 'front';
+      const extra = before[other] !== 'closed' ? ('（' + PN[other] + '先關上了）') : '';
+      const same = before[p] === amt;
+      return { ok: true, effect: (same ? ('陽台拉門' + PN[p] + '本來就' + AM[amt]) : ('把陽台拉門' + PN[p] + (amt === 'half' ? '開一半' : '全開了'))) + extra };
+    } finally { it._plan = null; }
+  }
+
   async function goToPoint(args, signal){
     if (!NAV) return { ok: false, reason: 'unsupported', message: '這頁沒有座標資料' };
     let x, z, label = '';
@@ -145,6 +187,7 @@ export function attachRoom(win, { registry } = {}) {
       walkTo(adj.x, adj.z);
       await await_(() => !state.walking, 19000, signal);   // 無頭測試畫面很慢（每格最多算 0.05 秒），走遠一點會超過 8 秒
     }
+    if (NAV.balcony && NAV.balcony.pushed) { let pp = NAV.balcony.pushed(); if (NAV.balcony.panels && !Object.values(NAV.balcony.panels()).includes('full')) pp = null; if (pp) notes.push('門口只開一半，先把' + (pp === 'front' ? '前片' : '後片') + '推到全開再走過去'); }   // 2026/12/15 y
     const fd = faceDesc();
     return { ok: true, effect: '從 (' + f2(from[0]) + ', ' + f2(from[1]) + ') 走到' + (label ? label : '') + ' (' + f2(state.pos.x) + ', ' + f2(state.pos.z) + ')'
       + (notes.length ? '；' + notes.join('；') : '') + '；現在' + fd.word + '（' + Math.round(fd.d) + '°）' };
@@ -273,12 +316,16 @@ export function attachRoom(win, { registry } = {}) {
       schema: {
         target: { type: 'entity', kinds: ['lamp', 'curtain', 'door'] },
         state: { type: 'enum', values: ['on', 'off'], required: false },
+        open: { type: 'enum', values: ['half', 'full'], required: false },    // 2026/12/15 y 陽台拉門：開一半／全開
+        panel: { type: 'enum', values: ['front', 'back', 'auto'], required: false },   // 2026/12/15 y 陽台拉門：前片／後片／看她站哪邊
       },
       // 参数不能叫 state：这个函数里 state 是屋子的状态对象，同名就会把 state.pos 变成 "on".pos
-      run: async (w, { target, state: wantState }, { signal } = {}) => {
+      run: async (w, args, { signal } = {}) => {
+        const { target, state: wantState } = args;
         const e = byId(target);
         if (!e || !e.int) return { ok: false, reason: 'not_switchable' };
         const it = e.int;
+        if (it.door) return doorToggle(it, args, signal);   // 2026/12/15 y：陽台拉門兩片、半開／全開
         if (it.stand) {                              // 2026/12/15 u：有固定站位（頂燈 → 門旁牆上開關前面）：走到那裡、面向牆，再按
           const ds = Math.hypot(it.stand.x - state.pos.x, it.stand.z - state.pos.z);
           if (ds > 0.12) { walkTo(it.stand.x, it.stand.z); await await_(() => !state.walking, 12000, signal); }

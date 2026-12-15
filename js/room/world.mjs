@@ -28,19 +28,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215x';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215y';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215x';
-import { createOutsideView } from './outside.mjs?v=20261215x';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215x';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215y';
+import { createOutsideView } from './outside.mjs?v=20261215y';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215y';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215x';
+import { createPerf } from './perf.mjs?v=20261215y';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215x';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215y';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -547,7 +547,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215x' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215y' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -618,12 +618,31 @@ const yTop = deckY + BALC.railH, yUnder = yTop - RAIL_T;
 const DOOR_F = 0.035, PANEL_W = FW.w / 2 + 0.03;
 const SLIDE = { closedZ: FW.z1 - PANEL_W / 2, openZ: FW.z0 + PANEL_W / 2 + 0.02 };
 const OPEN0 = SLIDE.openZ + PANEL_W / 2, OPEN1 = FW.z1;
-const DOOR_ZC = (OPEN0 + OPEN1) / 2;              // 開口中線（走進走出都走這條）
+const DOOR_ZC = (OPEN0 + OPEN1) / 2;              // 前片全開時開口中線（走進走出都走這條）
+/* 2026/12/15 y：兩片都能滑（加融同意）。前片（內軌）往後滑、疊到後片上，開口在門洞前半；
+ * 後片（外軌）往前滑、疊到前片上，開口在門洞後半。一次只開一片。開法：closed 關、half 滑一半（縫約 0.36）、full 全開（縫約 0.72）。 */
+const TRAVEL = SLIDE.closedZ - SLIDE.openZ;       // 全開要滑的距離 ≈ 0.725
+const BACK_CLOSED = FW.z0 + PANEL_W / 2, BACK_OPEN = FW.z1 - PANEL_W / 2 - 0.02;
+const AMT = { closed: 0, half: 0.5, full: 1 };
+const SDOOR = { front: 'closed', back: 'closed', side: 'front' };   // side：現在（或最後）開的是哪一片
+const doorAmt = p => AMT[SDOOR[p]] ?? 0;
+const doorOpenPanel = () => SDOOR.front !== 'closed' ? 'front' : (SDOOR.back !== 'closed' ? 'back' : null);
+const doorIsOpen = () => !!doorOpenPanel();
+function doorGap(p = SDOOR.side){   // 開口範圍 [z0, z1]（照現在開的量）
+  const d = TRAVEL * (doorAmt(p) || 1);
+  return p === 'front' ? [FW.z1 - d, FW.z1] : [FW.z0, FW.z0 + d];
+}
+const doorGapC = (p = SDOOR.side) => { const g = doorGap(p); return (g[0] + g[1]) / 2; };
+function doorSet(p, amt){
+  if (amt !== 'closed') { const o = p === 'front' ? 'back' : 'front'; SDOOR[o] = 'closed'; SDOOR.side = p; }
+  SDOOR[p] = amt;
+  REF.doorOpen = doorIsOpen();
+}
 const BALC_NAV = { x0: xRi + 0.22, x1: lxo - 0.20, z0: bz0 + 0.22, z1: bz1 - 0.20, c0: OPEN0 + 0.17, c1: OPEN1 - 0.17 };
 const RSW = { z: FW.z1 + DOOR_F + 0.32, y: 1.20, s: 0.086 };          // 扶手燈開關：拉門前側牆上（窗簾收攏那團的外面）
 const RSW_STAND = { x: lx + 0.36, z: RSW.z - 0.11 };
 RSW_STAND.face = Math.atan2(lx - RSW_STAND.x, RSW.z - RSW_STAND.z);
-REF.doorOpen = false; REF.railOn = false;
+REF.doorOpen = false; REF.railOn = false; REF.door = SDOOR;
 
 /* 藏光（扶手燈）：跟掛鐘一樣的做法，自發光 = 光色 × 表面本身顏色 × 強度 × 衰減，沒有任何發光網格。
  * 光源是扶手下面一條線（x = xR、y = yUnder），只往下發光（凹槽擋住側面）：
@@ -754,7 +773,7 @@ if (SLIDING_DOOR) {
     scene.add(g);
     return g;
   }
-  REF.doorFixed = slidePanel(lx - 0.068, FW.z0 + PANEL_W / 2, false);
+  REF.doorFixed = slidePanel(lx - 0.068, BACK_CLOSED, false);   // 2026/12/15 y：後片也會滑
   REF.doorPanel = slidePanel(lx - 0.032, SLIDE.closedZ, true);
 
   /* 扶手燈開關：古銅小面板（跟大門旁頂燈開關同色系），搖桿跟著開關 */
@@ -1006,7 +1025,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215x');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215y');
   });
   async function msManifest(){
     try {
@@ -1021,7 +1040,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215x'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215y'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -2114,23 +2133,48 @@ function pickInt(){
 /* 2026/12/15 w：可走範圍 = 房間 ∪ 陽台 ∪（拉門開著時）門口那條走道。
  * 終點在陽台：門開著、或人已經在陽台上才給去；門關著人在屋裡，就停在屋裡靠門那邊。人在陽台、門關著，就只能在陽台上走。 */
 const isOutX = x => x < lx - 0.05;
+/* 2026/12/15 y：開哪一片看她站在哪一邊：z 比門洞中線 FW.z 大 10 公分以上（桌子那邊）→ 前片；小 10 公分以上（床那邊）→ 後片；
+ * 在中線 ±10 公分內 → 看她是從哪邊來的（最後一次離中線超過 10 公分時在哪邊），再不然看要去哪裡。屋裡、陽台上都一樣。 */
+let lastSideZ = null;
+function doorChooseSide(hintZ){
+  const z = state.pos.z;
+  if (z > FW.z + 0.10) return 'front';
+  if (z < FW.z - 0.10) return 'back';
+  if (lastSideZ !== null) return lastSideZ > FW.z ? 'front' : 'back';
+  if (typeof hintZ === 'number' && Math.abs(hintZ - FW.z) > 0.02) return hintZ > FW.z ? 'front' : 'back';
+  return 'front';
+}
+const DOOR_STANDS = { front: { in: { x: lx + 0.35, z: 0, face: -Math.PI / 2 }, out: { x: lxo - 0.35, z: 0, face: Math.PI / 2 } },
+                      back:  { in: { x: lx + 0.35, z: 0, face: -Math.PI / 2 }, out: { x: lxo - 0.35, z: 0, face: Math.PI / 2 } } };
+function doorStandFor(p){
+  const zc = p === 'front' ? DOOR_ZC : (FW.z0 + (BACK_OPEN - PANEL_W / 2)) / 2;   // 各自全開時開口的中線
+  /* 站位選離她近的那一側：已經站在門外那側（陽台，或正要從陽台進來）就站門外，不然站屋裡門前。
+   * 回傳的是固定物件（toggle 會拿著它等她轉好），所以不要每次新建。 */
+  const out = isOutX(state.pos.x) || (state.walking && isOutX(state.want.x));
+  const st = out ? DOOR_STANDS[p].out : DOOR_STANDS[p].in;
+  st.z = zc;
+  return st;
+}
 function clampTarget(x, z){
   const outNow = isOutX(state.pos.x), wantOut = isOutX(x);
-  if ((wantOut && (REF.doorOpen || outNow)) || (!wantOut && outNow && !REF.doorOpen))
+  if ((wantOut && (doorIsOpen() || outNow)) || (!wantOut && outNow && !doorIsOpen()))
     return [THREE.MathUtils.clamp(x, BALC_NAV.x0, BALC_NAV.x1), THREE.MathUtils.clamp(z, BALC_NAV.z0, BALC_NAV.z1)];
   return [THREE.MathUtils.clamp(x, -ROOM.w/2 + 0.35, ROOM.w/2 - 0.35), THREE.MathUtils.clamp(z, dz + 0.30, Z_FRONT - 0.15)];
 }
 function walkable(x, z){
   if (x >= -ROOM.w/2 + 0.34 && x <= ROOM.w/2 - 0.34 && z >= dz + 0.30 && z <= Z_FRONT - 0.18) return true;
   if (x >= BALC_NAV.x0 && x <= BALC_NAV.x1 && z >= BALC_NAV.z0 && z <= BALC_NAV.z1) return true;
-  return REF.doorOpen && z >= BALC_NAV.c0 && z <= BALC_NAV.c1 && x >= BALC_NAV.x1 - 0.02 && x <= -ROOM.w/2 + 0.36;
+  if (!doorIsOpen()) return false;
+  const g = doorGap();   // 2026/12/15 y：門口走道跟著開的那一片的縫
+  return z >= g[0] + 0.17 && z <= g[1] - 0.17 && x >= BALC_NAV.x1 - 0.02 && x <= -ROOM.w/2 + 0.36;
 }
 /* 直線會穿牆（屋裡 ↔ 陽台）就自動改走門口：屋裡門前 → 門外 → 終點（反過來也一樣）。 */
 function routeDoor(){
   if (state._route) return;
   const po = isOutX(state.pos.x), wo = isOutX(state.want.x);
   if (po === wo) return;
-  const pin = new THREE.Vector3(lx + 0.35, 0, DOOR_ZC), pout = new THREE.Vector3(lxo - 0.35, 0, DOOR_ZC);
+  const gz = doorIsOpen() ? doorGapC() : DOOR_ZC;   // 2026/12/15 y：走開著的那道縫的中線
+  const pin = new THREE.Vector3(lx + 0.35, 0, gz), pout = new THREE.Vector3(lxo - 0.35, 0, gz);
   const fin = state.want.clone();
   state.via = po ? [pin, fin] : [pout, fin];
   state.want.copy(po ? pout : pin);
@@ -2598,6 +2642,11 @@ function moveByKeys(dt){
 const C_ON = new THREE.Color(0xffd9a2), C_OFF = new THREE.Color(0x3a322c);
 const C_OFF_PENDANT = new THREE.Color(0x15120f);   // 2026/12/14 頂燈關掉時燈泡的顏色，比共用的 C_OFF 更暗
 const MON_ON = new THREE.Color(0xffffff), MON_OFF = new THREE.Color(0x0b0d10);   // 電腦螢幕開／關的顏色（乘在桌布上）
+function doorTargetZ(p){
+  const a = doorAmt(p);
+  return p === 'front' ? SLIDE.closedZ - TRAVEL * a : BACK_CLOSED + (BACK_OPEN - BACK_CLOSED) * a;
+}
+
 function animateInts(dt){
   tickDaylight(dt);
   if(REF.wallClock){   // 2026/12/14 掛鐘的藏光和日月窗小燈：跟著窗外亮暗和三盞燈（值沒變就直接返回）
@@ -2626,9 +2675,11 @@ function animateInts(dt){
     REF.monLight.intensity += ((REF.monitorOn ? 2.0 : 0) - REF.monLight.intensity) * k;
     if(REF.monScreen) REF.monScreen.color.lerp(REF.monitorOn ? MON_ON : MON_OFF, k);
   }
-  if(REF.doorPanel){   // 2026/12/15 w 拉門滑動
-    const tz = REF.doorOpen ? SLIDE.openZ : SLIDE.closedZ;
-    REF.doorPanel.position.z += (tz - REF.doorPanel.position.z) * Math.min(1, dt * 3.2);
+  if(REF.doorPanel){   // 2026/12/15 w 拉門滑動；2026/12/15 y 兩片、半開／全開
+    REF.doorMeshes = { front: REF.doorPanel, back: REF.doorFixed };
+    const kk = Math.min(1, dt * 3.2);
+    REF.doorPanel.position.z += (doorTargetZ('front') - REF.doorPanel.position.z) * kk;
+    REF.doorFixed.position.z += (doorTargetZ('back') - REF.doorFixed.position.z) * kk;
   }
   {   // 2026/12/15 w 扶手藏光
     const tr = REF.railOn ? RAIL_I : 0;
@@ -2657,12 +2708,27 @@ interactable(REF.monGroup,    '电脑屏幕', { reach: 1.2, on: true, use: on =>
 /* 2026/12/15 w：陽台拉門（door:1）、扶手燈（lamp:4）。都要先走到門邊才按，不隔空開關。
  * 拉門的站位看她在哪：屋裡 → 門前面向門；陽台上 → 門外面向屋裡。開門時窗簾若關著，順手拉開（不然會穿過布走出去）。 */
 if (REF.doorPanel) {
-  const doorInt = interactable(REF.doorPanel, '阳台门', { reach: 1.0, on: false, use: on => {
-    REF.doorOpen = on;
-    if (on) { const c = INTS.find(i => i.label === '窗帘'); if (c && !c.on) { c.on = true; c.use(true); } }
+  const pullCurtain = () => { const c = INTS.find(i => i.label === '窗帘'); if (c && !c.on) { c.on = true; c.use(true); } };
+  const doorInt = interactable(REF.doorPanel, '阳台门', { reach: 1.0, on: false, use: on => {   // 點門板：開＝自動選邊全開、關＝兩片都關
+    if (on) { doorSet(doorChooseSide(), 'full'); pullCurtain(); } else { SDOOR.front = SDOOR.back = 'closed'; REF.doorOpen = false; }
+    doorInt.on = doorIsOpen();
   } });
+  /* 2026/12/15 y：room-bridge 的 toggle door:1 用這個。panel: front|back|auto，open: half|full，close: 兩片都關 */
+  doorInt.door = {
+    state: () => ({ front: SDOOR.front, back: SDOOR.back }),
+    choose: hintZ => doorChooseSide(hintZ),
+    openPanel: () => doorOpenPanel(),
+    stand: p => doorStandFor(p),
+    set(p, amt){
+      if (amt === 'closed') { SDOOR.front = SDOOR.back = 'closed'; REF.doorOpen = false; }
+      else { doorSet(p, amt); pullCurtain(); }
+      doorInt.on = doorIsOpen();
+    },
+    settled(){ return ['front', 'back'].every(p => Math.abs(REF.doorMeshes[p].position.z - doorTargetZ(p)) < 0.02); },
+  };
   Object.defineProperty(doorInt, 'stand', { enumerable: true, get(){
-    return isOutX(state.pos.x) ? { x: lxo - 0.35, z: DOOR_ZC, face: Math.PI / 2 } : { x: lx + 0.35, z: DOOR_ZC, face: -Math.PI / 2 };
+    const p = doorInt._plan || (doorIsOpen() ? doorOpenPanel() : doorChooseSide());
+    return doorStandFor(p);
   } });
   const railInt = interactable(REF.railSwitch, '扶手灯', { reach: 0.9, on: false, use: on => REF.railOn = on });
   railInt.stand = { x: RSW_STAND.x, z: RSW_STAND.z, face: RSW_STAND.face };
@@ -2696,12 +2762,22 @@ function tick(){
 
   if(vrm){
     // 走位
+    if (Math.abs(state.pos.z - FW.z) > 0.10) lastSideZ = state.pos.z;   // 2026/12/15 y
     if(state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie'){
       routeDoor();   // 2026/12/15 w
+      /* 2026/12/15 y：要穿過門口、但那片只開一半：先把她這邊那片推到全開，推好之前站在門前等 */
+      let doorWait = false;
+      if (isOutX(state.pos.x) !== isOutX(state.want.x)) {
+        const p = doorOpenPanel();
+        if (p && SDOOR[p] === 'half') { SDOOR[p] = 'full'; state.doorPushed = p; }
+        if (p && REF.doorMeshes) { const m = REF.doorMeshes[p], tz = doorTargetZ(p); if (Math.abs(m.position.z - tz) > 0.03) doorWait = true; }
+      }
       const d = state.want.clone().sub(state.pos);
       d.y = 0;
       const dist = d.length();
-      if(dist > 0.015){
+      if(doorWait){
+        // 站著等門推到全開
+      } else if(dist > 0.015){
         const sp = Math.min(dist, dt * 0.95);
         state.pos.add(d.normalize().multiplyScalar(sp));
         state.faceWant = Math.atan2(d.x, d.z);
@@ -3003,11 +3079,11 @@ window.__walk = walkTo;
   window.__NAV = {
     bounds, adjust, blocks: BLOCK,
     /* 2026/12/15 w：陽台。bounds 還是房間；陽台另外給，clamp 會看門開沒開、她在哪 */
-    balcony: { x0: BALC_NAV.x0, x1: BALC_NAV.x1, z0: BALC_NAV.z0, z1: BALC_NAV.z1, door: { z0: BALC_NAV.c0, z1: BALC_NAV.c1 }, wallX: lx - 0.05, railX: xR, deckY, doorOpen: () => !!REF.doorOpen },
+    balcony: { x0: BALC_NAV.x0, x1: BALC_NAV.x1, z0: BALC_NAV.z0, z1: BALC_NAV.z1, door: { z0: BALC_NAV.c0, z1: BALC_NAV.c1 }, wallX: lx - 0.05, railX: xR, deckY, doorOpen: () => doorIsOpen(), panels: () => ({ front: SDOOR.front, back: SDOOR.back }), pushed: () => { const p = state.doorPushed; state.doorPushed = null; return p || null; } },
     clamp: (x, z) => clampTarget(x, z),
     rug: { x: 0.02, z: 0.55, r: 0.80 },
     camera: { x: CAM_HOME.p[0], y: CAM_HOME.p[1], z: CAM_HOME.p[2] },
-    spots: {
+    spots: (() => { const spots = {
       '地毯前面': { name: '地毯前面', x: 0.02, z: 1.22 },
       '地毯中間': { name: '地毯中間', x: 0.02, z: 0.55 },
       '房間中間': { name: '房間中間', x: 0.00, z: 0.00 },
@@ -3015,11 +3091,20 @@ window.__walk = walkTo;
       '衣櫃前':   { name: '衣櫃前', x: 0.95, z: WZ + 0.18 + 0.42 },
       '椅子旁':   { name: '椅子旁', x: CHAIR.x + 0.34, z: CHAIR.z },
       '開關前':   { name: '開關前', x: SWITCH.x, z: dz + SWITCH.stand },
-      '陽台門前': { name: '陽台門前', x: lx + 0.35, z: DOOR_ZC },
-      '陽台門外': { name: '陽台門外', x: lxo - 0.35, z: DOOR_ZC },
+      '前片門前': { name: '前片門前', x: lx + 0.35, z: DOOR_ZC },
+      '後片門前': { name: '後片門前', x: lx + 0.35, z: (FW.z0 + (BACK_OPEN - PANEL_W / 2)) / 2 },
+      '前片門外': { name: '前片門外', x: lxo - 0.35, z: DOOR_ZC },
+      '後片門外': { name: '後片門外', x: lxo - 0.35, z: (FW.z0 + (BACK_OPEN - PANEL_W / 2)) / 2 },
       '陽台':     { name: '陽台', x: xRi + 0.30, z: DOOR_ZC },
       '扶手燈開關前': { name: '扶手燈開關前', x: RSW_STAND.x, z: RSW_STAND.z },
-    },
+    };
+      /* 2026/12/15 y：舊名字照樣能用，位置跟著自動選的那一片（前片或後片的縫中線） */
+      const alias = (nm, out) => ({ get name(){ return nm; }, get x(){ return out ? lxo - 0.35 : lx + 0.35; },
+        get z(){ const p = doorIsOpen() ? doorOpenPanel() : doorChooseSide(); return p === 'front' ? DOOR_ZC : (FW.z0 + (BACK_OPEN - PANEL_W / 2)) / 2; } });
+      Object.defineProperty(spots, '陽台門前', { enumerable: true, value: alias('陽台門前', false) });
+      Object.defineProperty(spots, '陽台門外', { enumerable: true, value: alias('陽台門外', true) });
+      return spots; })(),
+
     items: () => ([
       { name: '床', x: BED.x, z: BED.z },
       { name: '書桌', x: DESK.x, z: DESK.z },
@@ -3031,7 +3116,7 @@ window.__walk = walkTo;
       { name: '牆上開關（門旁）', x: SWITCH.x, z: ZC - ROOM.d / 2 },
       { name: '吸頂燈', x: 0, z: ZC },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
-      { name: '陽台拉門' + (REF.doorOpen ? '（開著）' : '（關著）'), x: lx - WALL_T / 2, z: DOOR_ZC },
+      { name: '陽台拉門（前片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.front] + '、後片' + ({ closed: '關', half: '半開', full: '全開' })[SDOOR.back] + '）', x: lx - WALL_T / 2, z: FW.z },
       { name: '扶手燈開關（拉門旁牆上）', x: lx, z: RSW.z },
       { name: '陽台欄杆', x: xR, z: DOOR_ZC },
     ]),

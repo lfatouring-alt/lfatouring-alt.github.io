@@ -202,7 +202,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261215x';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261215y';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -216,8 +216,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261215x';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215x';
+import { createRegistry } from './js/brain/actions.mjs?v=20261215y';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261215y';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -234,7 +234,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayResult } from './js/relay.mjs?v=20261215x';   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayResult } from './js/relay.mjs?v=20261215y';   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1431,7 +1431,16 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           done.push(label + ':' + (on ? 'on' : 'off'));
         };
         if (sn.lamps) for (const k of [1, 2, 3, 4]) setInt(LAMP_LABEL[k], sn.lamps[k]);
-        if (sn.balconyDoor !== undefined) setInt('阳台门', sn.balconyDoor === 'open' || sn.balconyDoor === true);   // 2026/12/15 w 陽台拉門："open" | "closed"
+        if (sn.balconyDoor !== undefined) {   // 2026/12/15 w 陽台拉門："open" | "closed"；2026/12/15 y 也可以寫 {front, back}，各是 "closed" | "half" | "full"（兩片都開時只留前片）
+          const bd = sn.balconyDoor, di = (window.__INTS || []).find(i => i.label === '阳台门');
+          if (bd && typeof bd === 'object' && di && di.door) {
+            const ok = v => ['closed', 'half', 'full'].includes(v);
+            let f = ok(bd.front) ? bd.front : 'closed', b = ok(bd.back) ? bd.back : 'closed';
+            if (f !== 'closed') b = 'closed';
+            if (f !== 'closed') di.door.set('front', f); else if (b !== 'closed') di.door.set('back', b); else di.door.set(null, 'closed');
+            done.push('balconyDoor:' + JSON.stringify(di.door.state()));
+          } else setInt('阳台门', bd === 'open' || bd === true);
+        }
         if (sn.curtain !== undefined) setInt('窗帘', sn.curtain === 'open' || sn.curtain === true);
         if (typeof sn.monitor === 'boolean') setInt('电脑屏幕', sn.monitor);   // 2026/12/14 電腦螢幕；沒寫就維持預設（開）
         if (typeof sn.phoneScreen === 'boolean' && window.__phone && window.__phone.setScreen) { window.__phone.setScreen(sn.phoneScreen); done.push('phoneScreen:' + (sn.phoneScreen ? 'on' : 'off')); }   // 2026/12/15 手機螢幕；沒寫就維持預設（開）
