@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261216f';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261216g';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261216f';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216f';
+import { createRegistry } from './js/brain/actions.mjs?v=20261216g';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216g';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport } from './js/relay.mjs?v=20261216f';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport } from './js/relay.mjs?v=20261216g';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -838,6 +838,18 @@ R.register({
   run: (w, { level }) => {
     if (!window.__setDaylight || !window.__setDaylight(level)) return { ok: false, reason: 'unsupported' };
     return { ok: true, effect: '窗外的光調到第 ' + level + ' 段' };
+  },
+});
+
+/* 2026/12/16 吸頂燈三段燈色：set_lamp_tone {"target":"lamp:1","tone":"white|now|warm"}（白光／現在的／更黃的）。只換顏色、亮度不變，直接切，不走路。 */
+R.register({
+  name: 'set_lamp_tone',
+  description: '換吸頂燈（lamp:1）的燈色：white 白光、now 現在的暖白（預設）、warm 更黃。亮度不變。',
+  intent: '換頂燈燈色',
+  schema: { target: { type: 'text', max: 12 }, tone: { type: 'enum', values: ['white', 'now', 'warm'] } },
+  run: (w, { tone }) => {
+    if (!window.__lampTone || !window.__lampTone.set(tone)) return { ok: false, reason: 'unsupported' };
+    return { ok: true, effect: '頂燈燈色換成 ' + ({ white: '白光', now: '現在的暖白', warm: '更黃的暖光' })[tone] };
   },
 });
 
@@ -1484,6 +1496,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         if (sn.curtain !== undefined) setInt('窗帘', sn.curtain === 'open' || sn.curtain === true);
         if (typeof sn.monitor === 'boolean') setInt('电脑屏幕', sn.monitor);   // 2026/12/14 電腦螢幕；沒寫就維持預設（開）
         if (typeof sn.phoneScreen === 'boolean' && window.__phone && window.__phone.setScreen) { window.__phone.setScreen(sn.phoneScreen); done.push('phoneScreen:' + (sn.phoneScreen ? 'on' : 'off')); }   // 2026/12/15 手機螢幕；沒寫就維持預設（開）
+        if (typeof sn.lampTone === 'string' && window.__lampTone && window.__lampTone.set(sn.lampTone)) done.push('lampTone:' + sn.lampTone);   // 2026/12/16 頂燈燈色
         if (typeof sn.outfit === 'string' && window.__CLOTHES?.setOutfit) {   // 2026/12/15 za 整套："default"（T恤短褲）| "uniform"（制服）；沒寫的不動
           const r = window.__CLOTHES.setOutfit(sn.outfit);
           done.push('outfit:' + (r.ok ? r.outfit : 'bad'));
@@ -1532,7 +1545,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         facing: +f.toFixed(4), facing_deg: Math.round(Math.atan2(Math.sin(f), Math.cos(f)) * 180 / Math.PI),
         pose, walking: !!S.walking || !!S.pending,
         lamps: { 1: on('顶灯'), 2: on('台灯'), 3: on('落地灯'), 4: on('扶手灯') },
-        monitor: on('电脑屏幕'), curtain: on('窗帘') ? 'open' : 'closed',
+        monitor: on('电脑屏幕'), curtain: on('窗帘') ? 'open' : 'closed', lampTone: window.__lampTone ? window.__lampTone.get() : null,
         balconyDoor: di && di.door ? di.door.state() : (on('阳台门') ? 'open' : 'closed'),
         outfit: C && C.outfit ? C.outfit() : null, outfitColors: C && C.colors ? C.colors() : null, clothes: C && C.state ? C.state() : null,
         phone: P && P.holding ? (P.holding() ? 'held' : 'parked') : null,

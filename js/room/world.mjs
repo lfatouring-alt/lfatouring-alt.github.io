@@ -28,20 +28,20 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216f';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261216g';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216f';
-import { createOutsideView } from './outside.mjs?v=20261216f';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216f';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216g';
+import { createOutsideView } from './outside.mjs?v=20261216g';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216g';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216f';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216f';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216g';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216g';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216f';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216g';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -546,11 +546,11 @@ const FW = {
   z: winZ,                                  // 中心（沿左牆）
   w: (wz1 - wz0) + 0.95,                    // 玻璃寬 ≈ 1.55
   bottom: 0.025,                            // 底框下緣離地
-  pelmetH: 0.14,                            // 窗簾盒高
+  pelmetH: 0.10,                            // 窗簾盒高（2026/12/16 0.14 → 0.10：拉門玻璃升到天花板，窗簾盒矮一點，玻璃多露一點）
   pelmetGap: 0.0,                           // 窗簾盒貼天花板
   frame: 0.035,                             // 細框寬
 };
-FW.top = ROOM_H0 - FW.pelmetH - 0.01;   // 2026/12/16：天花板升到 2.54，拉門開口大小不變（用舊層高算），上面多出來的是牆         // 玻璃上緣（窗簾盒下緣再低 1 公分）
+FW.top = ROOM.h - 0.035;   // 2026/12/16 加融「落地窗高度填滿」：玻璃一路到天花板減外框上框（0.035）。原本 ROOM_H0 - pelmetH - 0.01 = 1.90；   // 2026/12/16：天花板升到 2.54，拉門開口大小不變（用舊層高算），上面多出來的是牆         // 玻璃上緣（窗簾盒下緣再低 1 公分）
 FW.z0 = FW.z - FW.w/2; FW.z1 = FW.z + FW.w/2;
 FW.h = FW.top - FW.bottom; FW.yc = (FW.top + FW.bottom)/2;
 
@@ -704,7 +704,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216f',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216g',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -924,14 +924,14 @@ if (SLIDING_DOOR) {
   const glassMat = new THREE.MeshBasicMaterial({ map: REF.glassTex || null, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   function slidePanel(xp, zp, handle){
     const g = new THREE.Group();
-    const H = FW.h - 0.004, Wp = PANEL_W, S = 0.042, Rh = 0.05, D = 0.03;
+    const H = FW.h - 0.004, Wp = PANEL_W, S = 0.022, Rh = 0.026, D = 0.03;   // 2026/12/16：活動片的框收細（立框 0.042 → 0.022、上下橫框 0.05 → 0.026），玻璃面積去補；外框 DOOR_F 不動
     rbox(D, H, S, 0.004, M_ALU, 0, 0, -Wp / 2 + S / 2, g);
-    rbox(D, H, S + 0.008, 0.004, M_ALU, 0, 0, Wp / 2 - (S + 0.008) / 2, g);
+    rbox(D, H, S + 0.012, 0.004, M_ALU, 0, 0, Wp / 2 - (S + 0.012) / 2, g);   // 把手那側立框稍寬（0.034），把手釘在它上面
     rbox(D, Rh, Wp - 2 * S, 0.004, M_ALU, 0, H / 2 - Rh / 2, 0, g);
     rbox(D, Rh + 0.01, Wp - 2 * S, 0.004, M_ALU, 0, -H / 2 + (Rh + 0.01) / 2, 0, g);
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(Wp - 2 * S + 0.01, H - 2 * Rh), glassMat);
     gl.rotation.y = Math.PI / 2; gl.renderOrder = 5; g.add(gl);
-    if (handle) rbox(0.014, 0.30, 0.02, 0.006, M_ALU, D / 2 + 0.012, 0.95 - FW.yc, Wp / 2 - 0.07, g);   // 室內側把手
+    if (handle) rbox(0.014, 0.30, 0.02, 0.006, M_ALU, D / 2 + 0.012, 0.95 - FW.yc, Wp / 2 - (S + 0.012) / 2, g);   // 把手：離地 0.95 不變，z 跟著把手側立框中心（不會飄到玻璃上）   // 室內側把手
     g.position.set(xp, FW.yc + 0.002, zp);
     scene.add(g);
     return g;
@@ -1203,7 +1203,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216f');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216g');
   });
   async function msManifest(){
     try {
@@ -1218,7 +1218,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216f'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216g'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1312,7 +1312,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
 /* ---- 衣柜：白漆 + 双门 + 黄铜小把手（后墙右侧） ---- */
 {
   const g = new THREE.Group();
-  const W = 0.66, D = 0.33, H = 1.30;
+  const W = WARD.w, D = WARD.d, H = WARD.h;   // 2026/12/16：寬 ×1.5、高 +0.085，靠右後牆角往左長（spec.mjs WARD）
   const y0 = 0.055;                                                   // 柜体离地，四条小脚
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx, sz]) =>
     cyl(0.021, 0.016, y0, M.paintS, sx * (W/2 - 0.055), y0/2, sz * (D/2 - 0.055), g, 10));
@@ -1355,6 +1355,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   const pg = new THREE.Group();
   const CX = 0, CZ = ZC0, CY = ROOM.h;   // 2026/12/16：吸頂燈不動（用延伸前的中心）               // 吸頂燈中心：房間正中央的天花板
   const R = CEIL.d / 2, T = CEIL.h;
+  const LAMP_S = 1.5;   // 2026/12/16 加融「吸頂燈放大 在大半個那種感覺」：整盞 ×1.5（Ø60.7 → Ø91 cm 實物比例、高 10.3 → 15.5），亮度（PEND_I、發光強度）不變
   const mkTex = (w, h, draw, repeat) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     draw(c.getContext('2d'), w, h);
@@ -1385,7 +1386,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
     emissive: 0xffd9a0, emissiveMap: woodTex, emissiveIntensity: 0.22 });   // 開燈時木框吃到罩面的漫射光（點光源在木框底面下方，打不到木框側面，這是補上去的）
   const lathe = (pts, mat, seg) => {
     const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 96), mat);
-    m.position.set(CX, CY, CZ); m.castShadow = false; pg.add(m); return m;
+    m.position.set(CX, CY, CZ); m.scale.setScalar(LAMP_S); m.castShadow = false; pg.add(m); return m;
   };
   const wd = 0.078, wt = 0.018;                          // 木框高 7.8 公分、壁厚 1.8 公分
   lathe([[R, 0], [R, -wd]], woodM);                      // 外側面
@@ -1404,7 +1405,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   const difM = new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.62, metalness: 0, emissive: 0xffecd2, emissiveMap: gradTex, emissiveIntensity: 1.25, side: THREE.DoubleSide });
   const dif = lathe(cap, difM);
   const pl = new THREE.PointLight(0xffd6a8, PEND_I, 5.5, 2);
-  pl.position.set(CX, CY - T - 0.03, CZ); pg.add(pl);
+  pl.position.set(CX, CY - T * LAMP_S - 0.03, CZ); pg.add(pl);
 
   /* ---- 牆上開關：2026/12/15 zg 換成國際牌星光造型（WTDFP5152K＋WTDF6101W）：淡紫電鍍髮絲紋面板、香檳金左右蹺蹺板按鍵 ---- */
   const SW = SWITCH, swz = dz;
@@ -1417,6 +1418,14 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
     starC.update(e > 0.5, (1 - e) * dark, 0.10 + 0.80 * DAY.k + 0.25 * e, 0.25);   // 2026/12/16：夜裡金屬反射 0.40 → 0.10，按鍵不再整片亮得像在發光   // 蹺蹺板翹向、橘色光帶、金屬反射亮度
   };
   REF.ceilUpdate(1);
+  /* 2026/12/16 吸頂燈三段燈色（加融「白光、現在的、更黃的」）：只換顏色（點光源、罩面發光、木框發光），強度不動。
+   * 動作 set_lamp_tone {"target":"lamp:1","tone":"white|now|warm"}；快照／回報欄位 lampTone。 */
+  const TONES = { white: [0xeef3ff, 0xf6f8ff, 0xf4f2ee], now: [0xffd6a8, 0xffecd2, 0xffd9a0], warm: [0xffb765, 0xffd3a0, 0xffbf6e] };
+  let lampTone = 'now';
+  window.__lampTone = {
+    get: () => lampTone,
+    set: t => { const c = TONES[t]; if (!c) return false; lampTone = t; pl.color.setHex(c[0]); difM.emissive.setHex(c[1]); woodM.emissive.setHex(c[2]); window.__poke && window.__poke(); return true; },
+  };
   scene.add(pg);
   REF.pendant = pg; REF.pendantLight = pl; REF.pendantBulb = null; REF.ceilDiffuser = dif;
 }
@@ -1474,7 +1483,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216f';
+  const FRAME_VER = '?v=20261216g';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -1516,7 +1525,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   /* 挂钟：2026/12/14 換成貝母面玫瑰金日月盤（加融同意，樣子照錶面設計稿 v6）。
    * 做法都在 wallclock.mjs；這裡只放位置和大小：中心 CLOCK（2026/12/16 起 (0.85, 1.85)，原本 (0.26, 1.50) 離門框右緣只有 1.6 公分）、整個放大 1.5 倍（外徑約 27.6 公分）。
    * 萬一新的鐘建立失敗，退回原本的簡單黃銅鐘，房間其他東西照常。 */
-  const CLOCK = { x: 0.85, y: 1.85 };   // 門框右緣 x=0.1065、衣櫃左緣 ≈1.78：鐘在兩者之間，鐘緣離門框 0.6 m；高度配 2.54 的牆（門頂 1.80、天花板 2.54）
+  const CLOCK = { x: 0.95, y: 1.85 };   // 2026/12/16 01:32 大門變寬（右門框外緣 0.4165）、衣櫃變寬（左緣 1.455）：鐘移到中間 0.95，離兩邊約 0.4 m；   // 門框右緣 x=0.1065、衣櫃左緣 ≈1.78：鐘在兩者之間，鐘緣離門框 0.6 m；高度配 2.54 的牆（門頂 1.80、天花板 2.54）
   try {
     const wc = createWallClock(THREE, renderer);
     wc.group.position.set(CLOCK.x, CLOCK.y, dz + 0.03);   // 2026/12/16：離門框遠一點、跟著變高的牆一起升高（見 CLOCK）
@@ -3328,7 +3337,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216f' });
+  const UNI = createUniform({ THREE, ver: '20261216g' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
@@ -3478,7 +3487,7 @@ window.__walk = walkTo;
     { name: '床',   x0: BED.x - BED.w / 2, x1: BED.x + BED.w / 2, z0: BED.z - BED.l / 2, z1: BED.z + BED.l / 2 },
     { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
     { name: '椅子', x0: CHAIR.x - 0.23, x1: CHAIR.x + 0.23, z0: CHAIR.z - 0.23, z1: CHAIR.z + 0.23 },
-    { name: '衣櫃', x0: WARD.x - 0.35, x1: WARD.x + 0.35, z0: WZ - 0.18, z1: WZ + 0.18 },
+    { name: '衣櫃', x0: WARD.x - WARD.w/2 - 0.02, x1: WARD.x + WARD.w/2 + 0.02, z0: WZ - 0.18, z1: WZ + 0.18 },
     { name: '落地燈', x0: -1.62 - SHIFT - 0.17, x1: -1.62 - SHIFT + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
