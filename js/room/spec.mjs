@@ -37,10 +37,21 @@ export const ROOM_W0 = 3.8;
 export const BED_W = 1.24;                 // 一個床的寬度（BED.w）
 export const WIDEN = BED_W;                // 加寬量
 export const SHIFT = WIDEN / 2;            // 左右牆各外推
-export const ROOM = { w: ROOM_W0 + WIDEN, d: 3.2, h: 2.05 };
+/* 2026/12/15 t：加融「大門那一面牆推出去2步距離，然後床跟落地窗留一步距離」。
+ * 一步 = 走路動畫 STRIDE 1.15 ÷ 2 = 0.575（和 12/15 m 桌子往鏡頭靠 2 步用的一樣）。
+ * 房間原本以 z=0 為中心：前緣（鏡頭這側）z = +1.6 不動，後牆往後推 2 步 1.15，深 3.2 → 4.35，中心移到 z = ZC = -0.575。
+ * 床跟左牆（落地窗那面）留一步：床左邊原本離左牆 3 公分，往右（+x）移 0.575 − 0.03 = 0.545。 */
+export const STEP = 1.15 / 2;              // 她的一步
+export const BACK_PUSH = 2 * STEP;         // 後牆往後推
+export const ROOM_D0 = 3.2;
+export const Z_FRONT = ROOM_D0 / 2;        // 前緣 z（不動）= 1.6
+export const ROOM = { w: ROOM_W0 + WIDEN, d: ROOM_D0 + BACK_PUSH, h: 2.05 };
+export const ZC = Z_FRONT - ROOM.d / 2;    // 房間中心 z
+export const BED_GAP0 = 0.03;              // 床左邊原本離左牆的距離
+export const BED_MOVE = STEP - BED_GAP0;   // 床往右移
 
 /* 家具（尺寸照着上面的数推） */
-export const BED   = { x:-1.25 - SHIFT, z:-1.325 + 1.775/2, w:BED_W, l:1.775, surf:0.30 };    // 长=身高×1.14，宽要盖住她 0.93 的头发（她真要翻身）
+export const BED   = { x:-1.25 - SHIFT + BED_MOVE, z:-1.325 + 1.775/2, w:BED_W, l:1.775, surf:0.30 };    // 长=身高×1.14，宽要盖住她 0.93 的头发（她真要翻身）
 // 2026/12/15 p：加融說長度多算了，縮短她一步 0.575：長 2.35 → 1.775，床頭那端維持 z=-1.325，床尾 z≈0.45，中心 z≈-0.4375；寬 1.24 不變。
 // 2026/12/15 o：加融要雙人床：寬 0.85 → 1.24（左牆內面 x=-1.90 留 3 公分，右邊到 x=-0.63，離門框左緣約 -0.607 約 2 公分）；長 1.55 → 2.35（+2 塊地板，一塊 0.40），床頭那端維持 z=-1.325 靠後牆，往床尾加長。中心 x -1.15 → -1.25，z -0.55 → -0.15。    // 长=身高×1.14，宽要盖住她 0.93 的头发（她真要翻身）
 export const DESK  = { x: 1.555 + SHIFT, z:-0.55 + 1.15, w:4/3, d:0.45, top:DESK_TOP, rot: Math.PI/2 };  // 右墙；前沿 x=1.33（她手腕 x1.350，落进去 2cm）

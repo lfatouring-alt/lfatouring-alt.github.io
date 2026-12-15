@@ -27,19 +27,19 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215s';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_W0, SHIFT, ZC, Z_FRONT, STEP, ROOM_D0, BED, DESK, CHAIR, DOOR, PHONE_STAND } from './spec.mjs?v=20261215t';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261215s';
-import { createOutsideView } from './outside.mjs?v=20261215s';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261215s';   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261215t';
+import { createOutsideView } from './outside.mjs?v=20261215t';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261215t';   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261215s';
+import { createPerf } from './perf.mjs?v=20261215t';
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261215s';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261215t';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -142,7 +142,7 @@ TEX.floor = cvsTex(512, 512, (g, w, h) => {
     g.fillStyle = 'rgba(92,60,38,.42)'; g.fillRect(0, y + ph - 1.6, w, 1.6);  // 横缝
     g.fillRect((r * 181) % w, y, 1.6, ph);                                    // 竖缝
   }
-}, 3.2 * ROOM.w / ROOM_W0, 3.2);   // 2026/12/15 s：房間加寬，橫向重複數跟著放大，木板大小不變
+}, 3.2 * ROOM.w / ROOM_W0, 3.2 * ROOM.d / ROOM_D0);   // 2026/12/15 t：深度也跟著，木板大小不變   // 2026/12/15 s：房間加寬，橫向重複數跟著放大，木板大小不變
 
 /* 墙：米色壁纸，竖条暗纹 + 细颗粒 */
 TEX.wall = cvsTex(256, 256, (g, w, h) => {
@@ -197,12 +197,16 @@ TEX.rug.wrapS = TEX.rug.wrapT = THREE.ClampToEdgeWrapping;
 TEX.wallBack = TEX.wall.clone();
 TEX.wallBack.repeat.set(ROOM.w / ROOM_W0, 1);
 TEX.wallBack.needsUpdate = true;
+/* 側牆壁紙：側牆往後變長，沿牆方向的重複數跟著深度放大，條紋粗細不變 */
+TEX.wallSide = TEX.wall.clone();
+TEX.wallSide.repeat.set(ROOM.d / ROOM_D0, 1);
+TEX.wallSide.needsUpdate = true;
 
 /* ---------------- 材质 ---------------- */
 const M = {
   floor:  new THREE.MeshStandardMaterial({ map: TEX.floor, roughness:.86 }),
   wall:   new THREE.MeshStandardMaterial({ map: TEX.wallBack, roughness:.96 }),   // 2026/12/15 s：後牆專用，橫向重複跟著加寬，壁紙條紋粗細不變
-  wallB:  new THREE.MeshStandardMaterial({ map: TEX.wall,  roughness:.96, color:0xf3e9dc }),
+  wallB:  new THREE.MeshStandardMaterial({ map: TEX.wallSide,  roughness:.96, color:0xf3e9dc }),
   trim:   new THREE.MeshStandardMaterial({ color:0xfbf3e8, roughness:.5 }),
   wood:   new THREE.MeshStandardMaterial({ color:0x9c6f49, roughness:.62 }),
   woodD:  new THREE.MeshStandardMaterial({ color:0x6d4a30, roughness:.72 }),
@@ -385,10 +389,11 @@ function softShadow(w, d, x, z, op, parent){
 /* ---------------- 房间：地板 / 三面墙 / 窗洞 / 门 ---------------- */
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), M.floor);
 floor.rotation.x = -Math.PI/2;
+floor.position.z = ZC;   // 2026/12/15 t：後牆往後推，前緣不動，地板中心跟著房間中心
 floor.receiveShadow = true;
 scene.add(floor);
 
-const dz = -ROOM.d/2;      // 后墙内表面 z
+const dz = ZC - ROOM.d/2;      // 后墙内表面 z（2026/12/15 t：= 1.6 − ROOM.d）
 const lx = -ROOM.w/2;      // 左墙内表面 x
 
 /* 窗洞尺寸（先定义，墙要绕着它拼） */
@@ -443,17 +448,17 @@ wallBox(ROOM.w, ROOM.h, 0.1, 0, ROOM.h/2, dz - 0.05, M.wall);
 /* 左墙：绕窗洞拼四块（这样阳光是真从洞里进来的） */
 if (!FLOOR_WINDOW) {
   const t = 0.1;
-  wallBox(t, wy0, ROOM.d, lx - t/2, wy0/2, 0, M.wallB);                                  // 窗下
-  wallBox(t, ROOM.h - wy1, ROOM.d, lx - t/2, (ROOM.h + wy1)/2, 0, M.wallB);               // 窗上
-  wallBox(t, wy1 - wy0, wz0 + ROOM.d/2, lx - t/2, winY, (wz0 - ROOM.d/2)/2, M.wallB);     // 窗左
-  wallBox(t, wy1 - wy0, ROOM.d/2 - wz1, lx - t/2, winY, (wz1 + ROOM.d/2)/2, M.wallB);     // 窗右
+  wallBox(t, wy0, ROOM.d, lx - t/2, wy0/2, ZC, M.wallB);   // 2026/12/15 t：側牆中心跟著房間中心                                  // 窗下
+  wallBox(t, ROOM.h - wy1, ROOM.d, lx - t/2, (ROOM.h + wy1)/2, ZC, M.wallB);   // 2026/12/15 t：側牆中心跟著房間中心               // 窗上
+  wallBox(t, wy1 - wy0, wz0 - dz, lx - t/2, winY, (dz + wz0)/2, M.wallB);     // 窗左
+  wallBox(t, wy1 - wy0, Z_FRONT - wz1, lx - t/2, winY, (wz1 + Z_FRONT)/2, M.wallB);     // 窗右
 } else {
   /* 落地窗：洞從 FW.bottom 到 FW.top，下面不留牆；兩邊牆從地板到天花板；上面只剩一條到天花板 */
   const t = 0.1;
-  if (FW.bottom > 0.001) wallBox(t, FW.bottom, ROOM.d, lx - t/2, FW.bottom/2, 0, M.wallB);
-  wallBox(t, ROOM.h - FW.top, ROOM.d, lx - t/2, (ROOM.h + FW.top)/2, 0, M.wallB);
-  wallBox(t, FW.top - FW.bottom, FW.z0 + ROOM.d/2, lx - t/2, FW.yc, (FW.z0 - ROOM.d/2)/2, M.wallB);
-  wallBox(t, FW.top - FW.bottom, ROOM.d/2 - FW.z1, lx - t/2, FW.yc, (FW.z1 + ROOM.d/2)/2, M.wallB);
+  if (FW.bottom > 0.001) wallBox(t, FW.bottom, ROOM.d, lx - t/2, FW.bottom/2, ZC, M.wallB);   // 2026/12/15 t：側牆中心跟著房間中心
+  wallBox(t, ROOM.h - FW.top, ROOM.d, lx - t/2, (ROOM.h + FW.top)/2, ZC, M.wallB);   // 2026/12/15 t：側牆中心跟著房間中心
+  wallBox(t, FW.top - FW.bottom, FW.z0 - dz, lx - t/2, FW.yc, (dz + FW.z0)/2, M.wallB);
+  wallBox(t, FW.top - FW.bottom, Z_FRONT - FW.z1, lx - t/2, FW.yc, (FW.z1 + Z_FRONT)/2, M.wallB);
 }
 
 /* 窗：玻璃（自己发光，不参与光照）+ 窗框 + 窗台 + 两边窗帘 */
@@ -536,7 +541,7 @@ if (!FLOOR_WINDOW) {
     scene.add(glass);
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215s' });
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261215t' });
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
     DAY.sky = OV.mesh; DAY.outside = OV; REF.outside = OV;
@@ -587,7 +592,7 @@ if (!FLOOR_WINDOW) {
 }
 
 /* 右墙（镜头这侧，只露一条，负责"关起门来"的边界） */
-wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, 0, M.wallB);
+wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, ZC, M.wallB);   // 2026/12/15 t：側牆中心跟著房間中心
 
 /* 踢脚线 + 顶角线 */
 {
@@ -595,13 +600,13 @@ wallBox(0.1, ROOM.h, ROOM.d, ROOM.w/2 + 0.05, ROOM.h/2, 0, M.wallB);
   sk(ROOM.w, 0.03, 0, dz + 0.015);
   if (!FLOOR_WINDOW) sk(0.03, ROOM.d, lx + 0.015, 0);
   else {   // 落地窗：左牆踢腳線在窗洞處斷開
-    const a0 = -ROOM.d/2, a1 = FW.z0, b0 = FW.z1, b1 = ROOM.d/2;
+    const a0 = dz, a1 = FW.z0, b0 = FW.z1, b1 = Z_FRONT;
     if (a1 - a0 > 0.01) sk(0.03, a1 - a0, lx + 0.015, (a0 + a1)/2);
     if (b1 - b0 > 0.01) sk(0.03, b1 - b0, lx + 0.015, (b0 + b1)/2);
   }
   const cr = (w, d, x, z) => rbox(w, 0.05, d, 0.014, M.trim, x, ROOM.h - 0.025, z);
   cr(ROOM.w, 0.06, 0, dz + 0.03);
-  cr(0.06, ROOM.d, lx + 0.03, 0);
+  cr(0.06, ROOM.d, lx + 0.03, ZC);
 }
 
 /* ---------------- 家具（尺寸没动，一个数都没改） ---------------- */
@@ -758,7 +763,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261215s');
+    im.src = MS_DIR + file + '?v=' + (v || '20261215t');
   });
   async function msManifest(){
     try {
@@ -773,7 +778,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215s'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261215t'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1013,7 +1018,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
   }
 
   /* 搁板：最后放到床头上方，摆书 + 两只布偶 —— 米塔房间最起作用就是这种"随手放" */
-  const shelfY = 1.30, shelfX = BED.x;   // 2026/12/15 o：床變雙人床，擱板移到新床中心上方（原本 -1.50）
+  const shelfY = 1.30, shelfX = -1.25 - SHIFT;   // 2026/12/15 t：擱板釘在後牆上，不跟床往右移（加融：牆上的東西留在牆上）   // 2026/12/15 o：床變雙人床，擱板移到新床中心上方（原本 -1.50）
   rbox(0.56, 0.028, 0.14, 0.008, M.paint, shelfX, shelfY, dz + 0.09);
   [-1, 1].forEach(sg => rbox(0.016, 0.10, 0.09, 0.004, M.brass, shelfX + sg*0.21, shelfY - 0.062, dz + 0.09));
   const bookCols = [0xb9675a, 0x7d92a8, 0xd8b98a, 0x8d9a78];
@@ -1059,9 +1064,9 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     leaf.castShadow = true;
     plant.add(leaf);
   }
-  plant.position.set(lx + 0.30, 0, ROOM.d/2 - 0.34);
+  plant.position.set(lx + 0.30, 0, Z_FRONT - 0.34);   // 2026/12/15 t：靠鏡頭那側的前緣不動
   scene.add(plant);
-  softShadow(0.42, 0.42, lx + 0.30, ROOM.d/2 - 0.34, .52);
+  softShadow(0.42, 0.42, lx + 0.30, Z_FRONT - 0.34, .52);
 }
 
 /* ============================================================
@@ -1768,7 +1773,7 @@ function walkTo(x, z){
   applyPose('stand');
   state.want.set(
     THREE.MathUtils.clamp(x, -ROOM.w/2 + 0.35, ROOM.w/2 - 0.35), 0,
-    THREE.MathUtils.clamp(z, -ROOM.d/2 + 0.30, ROOM.d/2 - 0.15));
+    THREE.MathUtils.clamp(z, dz + 0.30, Z_FRONT - 0.15));
   state.walking = true;
   poke();
 }
@@ -2209,7 +2214,7 @@ function moveByKeys(dt){
   const spd = keys.has('shift') ? 1.25 : 0.80;           // 她 1.36 m，0.8 m/s 已经是小跑
   state.pos.addScaledVector(_dir, spd * dt);
   state.pos.x = THREE.MathUtils.clamp(state.pos.x, -ROOM.w/2 + 0.34, ROOM.w/2 - 0.34);
-  state.pos.z = THREE.MathUtils.clamp(state.pos.z, -ROOM.d/2 + 0.30, ROOM.d/2 - 0.18);
+  state.pos.z = THREE.MathUtils.clamp(state.pos.z, ZC - ROOM.d/2 + 0.30, Z_FRONT - 0.18);
   state.faceWant = Math.atan2(_dir.x, _dir.z);
   return true;
 }
@@ -2563,7 +2568,7 @@ window.__walk = walkTo;
 /* 2026/12/15 座標資料（加融同意）：給 room-bridge 的座標走路、座標轉向、where_am_i 用。
  * 座標公尺：x 往畫面右邊、z 往鏡頭。可走範圍跟 walkTo 的夾限一樣。 */
 {
-  const WZ = -ROOM.d / 2 + 0.33 / 2 + 0.03;          // 衣櫃中心 z（跟建衣櫃時一樣）
+  const WZ = ZC - ROOM.d / 2 + 0.33 / 2 + 0.03;          // 衣櫃中心 z（跟建衣櫃時一樣）
   const BLOCK = [
     { name: '床',   x0: BED.x - BED.w / 2, x1: BED.x + BED.w / 2, z0: BED.z - BED.l / 2, z1: BED.z + BED.l / 2 },
     { name: '書桌', x0: DESK.x - DESK.d / 2, x1: DESK.x + DESK.d / 2, z0: DESK.z - DESK.w / 2, z1: DESK.z + DESK.w / 2 },
@@ -2573,7 +2578,7 @@ window.__walk = walkTo;
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
   const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
-  const bounds = { x0: -ROOM.w / 2 + 0.35, x1: ROOM.w / 2 - 0.35, z0: -ROOM.d / 2 + 0.30, z1: ROOM.d / 2 - 0.15 };
+  const bounds = { x0: -ROOM.w / 2 + 0.35, x1: ROOM.w / 2 - 0.35, z0: ZC - ROOM.d / 2 + 0.30, z1: Z_FRONT - 0.15 };
   function adjust(x, z){
     const hit = BLOCK.find(b => inside(b, x, z, MARGIN));
     if (!hit) return { x, z, moved: false };
@@ -2610,7 +2615,7 @@ window.__walk = walkTo;
       { name: '衣櫃', x: 0.95, z: WZ },
       { name: '落地燈', x: -1.62 - SHIFT, z: 0.86 },
       { name: '地毯中心', x: 0.02, z: 0.55 },
-      { name: '門（後牆）', x: DOOR.x, z: -ROOM.d / 2 },
+      { name: '門（後牆）', x: DOOR.x, z: ZC - ROOM.d / 2 },
       { name: '手機架（桌上）', x: DESK.x + PHONE_STAND.z, z: DESK.z - PHONE_STAND.x },
     ]),
   };
