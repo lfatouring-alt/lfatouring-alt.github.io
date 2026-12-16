@@ -50,7 +50,7 @@ export function createUniform({ THREE, base = 'assets/room/uniform/', ver = '' }
     S.loadingFor = vrm;
     S.loading = (async () => {
       const P = findParts(vrm);
-      if (!P.body || !P.topsSurf) throw new Error('找不到身體或原本的上衣材質');
+      if (!P.body || !P.topsSurf) { console.warn('[uniform] 這個模型沒有莉歐拉的身體／上衣材質，制服不套用'); return false; }   // 2026/12/16 換人：別的模型不丟例外
       const data = await (await fetch(base + 'uniform.json' + q)).json();
       const MAT = {}; S.MAT = MAT; S.data = data; S.base = P.topsSurf.color.clone();
       const mk = (key) => {
