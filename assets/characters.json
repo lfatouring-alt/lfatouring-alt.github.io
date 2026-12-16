@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "canonHeight": 1.357,
-  "note": "一个角色 = 一份人设 + 多套身体。身体按 kind 区分（vrm / live2d）。开源版这里是空的：模型有各自的授权，不能随仓库分发。把 .vrm 拖进页面会自动登记到这里，或者照 assets/README-角色注册表.md 手写一条。 2026/12/16：登記 liora 與 avatarA（AvatarSample_A 原版穿衣服，已對齊莉歐拉頭部高度），換人面板用。",
+  "note": "一个角色 = 一份人设 + 多套身体。身体按 kind 区分（vrm / live2d）。开源版这里是空的：模型有各自的授权，不能随仓库分发。把 .vrm 拖进页面会自动登记到这里，或者照 assets/README-角色注册表.md 手写一条。",
   "characters": [
     {
       "id": "liora",
@@ -23,41 +23,6 @@
         }
       ],
       "defaultAvatarModelId": "liora-vrm"
-    },
-    {
-      "id": "avatarA",
-      "name": "AvatarSample_A",
-      "avatarModels": [
-        {
-          "id": "avatarA-vrm",
-          "kind": "vrm",
-          "label": "3D",
-          "src": "assets/vrm/avatarA.vrm",
-          "use": [
-            "room"
-          ],
-          "credit": {
-            "author": "VRoid Project",
-            "license": "VRoid Hub 利用条件（再配布可・改変可）",
-            "commercial": true
-          }
-        },
-        {
-          "id": "avatarA-nude",
-          "kind": "vrm",
-          "label": "素體",
-          "src": "assets/vrm/avatarA_nude.vrm",
-          "use": [
-            "room"
-          ],
-          "credit": {
-            "author": "VRoid Project",
-            "license": "VRoid Hub",
-            "commercial": true
-          }
-        }
-      ],
-      "defaultAvatarModelId": "avatarA-vrm"
     }
   ]
 }
