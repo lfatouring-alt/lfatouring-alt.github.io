@@ -572,11 +572,11 @@ export function attachRoom(win, { registry } = {}) {
       name: 'layer',
       description: '開關新身體的某一層（頭髮、內衣上下、寬褲、毛衣、毛衣項鍊）',
       intent: '開關身上某一層',
-      schema: { part: { type: 'text', required: false }, on: { type: 'bool', required: false }, all: { type: 'bool', required: false } },
-      run: (w, { part, on, all }) => {
+      schema: { part: { type: 'text', required: false }, on: { type: 'bool', required: false }, all: { type: 'bool', required: false }, default: { type: 'bool', required: false } },
+      run: (w, { part, on, all, 'default': reset }) => {
         const L = win.__LAYERS;
         if (!L) return { ok: false, reason: 'no_layers', by: 'room', message: '身體還沒載好' };
-        const r = L.set(part, on, all);
+        const r = L.set(part, on, all, reset);
         if (!r.ok) return { ok: false, reason: 'bad_part', by: 'room', message: r.message };
         return { ok: true, effect: '調整了身上的層' + L.describe() };
       },
