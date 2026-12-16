@@ -222,7 +222,7 @@ export function attachRoom(win, { registry } = {}) {
     lines.push('我在 (' + f2(px) + ', ' + f2(pz) + ')，' + (POSE_ZH_NAV[state.poseName] || state.poseName)
       + '，面向 ' + Math.round(fd.d) + '°（' + fd.word + '）'
       + (win.__phone?.holding?.() ? (win.__phone.raised?.() === false ? '，手機拿在手上、手放低垂在身側' : '，手上拿著手機舉起來看') : '，沒拿手機')
-      + (win.__CLOTHES ? '，' + win.__CLOTHES.describe() : ''));
+      + (win.__CLOTHES ? '，' + win.__CLOTHES.describe() : '') + (win.__LAYERS?.describe?.() || ''));
     lines.push('座標：x 往畫面右邊、z 往鏡頭；面向 0° 面向鏡頭，+90° 面向畫面右邊，±180° 背對鏡頭，-90° 面向畫面左邊。');
     lines.push('離預設鏡頭 ' + f2(Math.hypot(cam.x - px, cam.z - pz)) + ' 公尺（鏡頭在 (' + f2(cam.x) + ', ' + f2(cam.z) + ')）。');
     for (const it of NAV.items()) {
@@ -565,6 +565,20 @@ export function attachRoom(win, { registry } = {}) {
         if (!P || !P.holding()) return { ok: true, effect: '手上本來就沒拿手機' };
         P.set(false);
         return { ok: true, effect: '把手機收回手機架了' };
+      },
+    },
+    {
+      /* 2026/12/17d 分層檢查：layer {"part":"Sweater","on":false}／{"part":"Sweater"} 切換／{"all":true} 全穿／{"all":false} 只剩素體（頭髮也拿掉） */
+      name: 'layer',
+      description: '開關新身體的某一層（頭髮、內衣上下、寬褲、毛衣、毛衣項鍊）',
+      intent: '開關身上某一層',
+      schema: { part: { type: 'text', required: false }, on: { type: 'bool', required: false }, all: { type: 'bool', required: false } },
+      run: (w, { part, on, all }) => {
+        const L = win.__LAYERS;
+        if (!L) return { ok: false, reason: 'no_layers', by: 'room', message: '身體還沒載好' };
+        const r = L.set(part, on, all);
+        if (!r.ok) return { ok: false, reason: 'bad_part', by: 'room', message: r.message };
+        return { ok: true, effect: '調整了身上的層' + L.describe() };
       },
     },
   ];
