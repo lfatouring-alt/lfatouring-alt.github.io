@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261216o';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261216p';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261216o';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216o';
+import { createRegistry } from './js/brain/actions.mjs?v=20261216p';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261216p';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport } from './js/relay.mjs?v=20261216o';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport } from './js/relay.mjs?v=20261216p';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -859,6 +859,21 @@ R.register({
     }
     if (!window.__lampTone || !window.__lampTone.set(tone)) return { ok: false, reason: 'unsupported' };
     return { ok: true, effect: '頂燈燈色換成 ' + ({ white: '白光', now: '現在的暖白', warm: '更黃的暖光' })[tone] };
+  },
+});
+
+/* 2026/12/16 p 遠端換人 switch_char {"id":"liora"|"avatarA", "avatar":"avatarA-nude"（可省略）} */
+R.register({
+  name: 'switch_char',
+  description: '換角色或換身體：id 是角色（liora、avatarA），avatar 是身體 id（例如 avatarA-nude 素體），省略就用預設身體。位置不變。',
+  intent: '換角色',
+  schema: { id: { type: 'text', max: 40 }, avatar: { type: 'text', max: 40, required: false } },
+  run: async (w, { id, avatar }) => {
+    if (!window.__switchChar) return { ok: false, reason: 'unsupported', message: '換人功能還沒準備好' };
+    if (!id) return { ok: false, reason: 'missing_arg', message: '要給 id' };
+    const r = await window.__switchChar(String(id), avatar ? String(avatar) : null);
+    if (!r.ok) return { ok: false, reason: r.reason, message: r.message };
+    return { ok: true, effect: '換成 ' + r.character + '（' + r.avatar + '）' };
   },
 });
 
@@ -1568,6 +1583,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         phonePark: P && P.parkedAt ? (P.parkedAt() || undefined) : undefined,   // 2026/12/16 i：parked 時在 desk 或 bedside
         phoneRaised: P && P.raised ? P.raised() : null, phoneScreen: P && P.screenOn ? !!P.screenOn() : null,
         furniture: ({ desk: 'desk', sit: 'chair', lie: 'bed' })[pose] || null,
+        character: window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id || null) : null, avatar: window.__CHAR ? (window.__CHAR.avatarId || null) : null,
         near: window.__near ? ((window.__near() || {}).label || null) : null,
       };
     }

@@ -7,7 +7,20 @@
       "id": "liora",
       "name": "莉歐拉",
       "avatarModels": [
-        { "id": "liora-vrm", "kind": "vrm", "label": "3D", "src": "assets/vrm/liora.vrm", "use": ["room"], "credit": { "author": "pixiv Inc. / VRoid", "license": "VRM Public License 1.0", "commercial": false } }
+        {
+          "id": "liora-vrm",
+          "kind": "vrm",
+          "label": "3D",
+          "src": "assets/vrm/liora.vrm",
+          "use": [
+            "room"
+          ],
+          "credit": {
+            "author": "pixiv Inc. / VRoid",
+            "license": "VRM Public License 1.0",
+            "commercial": false
+          }
+        }
       ],
       "defaultAvatarModelId": "liora-vrm"
     },
@@ -15,7 +28,34 @@
       "id": "avatarA",
       "name": "AvatarSample_A",
       "avatarModels": [
-        { "id": "avatarA-vrm", "kind": "vrm", "label": "3D", "src": "assets/vrm/avatarA.vrm", "use": ["room"], "credit": { "author": "VRoid Project", "license": "VRoid Hub 利用条件（再配布可・改変可）", "commercial": true } }
+        {
+          "id": "avatarA-vrm",
+          "kind": "vrm",
+          "label": "3D",
+          "src": "assets/vrm/avatarA.vrm",
+          "use": [
+            "room"
+          ],
+          "credit": {
+            "author": "VRoid Project",
+            "license": "VRoid Hub 利用条件（再配布可・改変可）",
+            "commercial": true
+          }
+        },
+        {
+          "id": "avatarA-nude",
+          "kind": "vrm",
+          "label": "素體",
+          "src": "assets/vrm/avatarA_nude.vrm",
+          "use": [
+            "room"
+          ],
+          "credit": {
+            "author": "VRoid Project",
+            "license": "VRoid Hub",
+            "commercial": true
+          }
+        }
       ],
       "defaultAvatarModelId": "avatarA-vrm"
     }

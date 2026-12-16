@@ -28,21 +28,21 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216o';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261216p';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261216o';
-import { createOutsideView } from './outside.mjs?v=20261216o';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261216o';
-import { createStrip } from './ledstrip.mjs?v=20261216o';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261216p';
+import { createOutsideView } from './outside.mjs?v=20261216p';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261216p';
+import { createStrip } from './ledstrip.mjs?v=20261216p';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261216o';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216o';   // 2026/12/15 za 制服（第二套衣服）
+import { createPerf } from './perf.mjs?v=20261216p';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261216p';   // 2026/12/15 za 制服（第二套衣服）
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261216o';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261216p';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -708,7 +708,7 @@ if (!FLOOR_WINDOW) {
     }
 
     const skyHr = parseFloat(new URLSearchParams(location.search).get('skyhour') || '');
-    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216o',
+    const OV = createOutsideView({ win: { x: lx - 0.03, z0: FW.z0, z1: FW.z1, y0: FW.bottom, y1: FW.top }, roomH: ROOM.h, ver: '20261216p',
       box: { x0: lx - 0.1, x1: ROOM.w/2 + 0.1, z0: dz - 0.1, z1: Z_FRONT + 0.1, y1: ROOM.h + 0.12 } });   // 2026/12/16：房子盒子（180 度全景用）
     if (!isNaN(skyHr)) OV.hourOverride = skyHr;
     scene.add(OV.mesh);
@@ -1365,7 +1365,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     const im = new Image();
     im.onload = () => { MS.imgs[i] = im; MS.vers[i] = v; MS.dirty = true; res(true); };
     im.onerror = () => res(false);
-    im.src = MS_DIR + file + '?v=' + (v || '20261216o');
+    im.src = MS_DIR + file + '?v=' + (v || '20261216p');
   });
   async function msManifest(){
     try {
@@ -1380,7 +1380,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216o'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261216p'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1671,7 +1671,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261216o';
+  const FRAME_VER = '?v=20261216p';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2236,12 +2236,14 @@ function loadChar(desc){
     /* 骨头这时候才真有了，动作层只能在这之后接。 */
     mountAnim();
     window.__vrm = v; window.__CHAR = CHAR;
+    window.__charLoadedSeq = (window.__charLoadedSeq || 0) + 1;   // 2026/12/16 p switch_char
     window.__CLOTHES?.apply();   // 2026/12/15 模型載好後套用衣服狀態（快照可能比模型早到）
     READY.mark('char', { name: CHAR.name, ok: !!CHAR.body?.ok });
   }, xhr => {
     const el = document.getElementById('ld');
     if(el && xhr.total) el.textContent = `${(xhr.loaded/xhr.total*100)|0}%`;
   }, err => {
+    window.__charLoadErr = String(err && err.message || err); window.__charLoadedSeq = (window.__charLoadedSeq || 0) + 1;
     showPick(`<b style="color:#ff9a9a">加载失败：${desc.name || ''}</b>
       <div class="sub">${err.message || err}</div>
       <div class="sub">常见原因：贴图没跟着搬；这不是 VRM；路径不对。</div>`);
@@ -3528,6 +3530,37 @@ function fitCamera(){
 fitCamera();
 addEventListener('resize', fitCamera);
 
+/* 2026/12/16 p 遠端換人 switch_char：跟按換人面板那一列一樣，可指定 avatarModel id；位置保留 */
+window.__switchChar = (id, avatarId) => new Promise(resolve => {
+  const go = reg => {
+    REG = reg; window.__REG = reg;
+    const arr = reg?.characters || [];
+    const c = arr.find(x => x.id === id);
+    if(!c) return resolve({ ok:false, reason:'no_such_character', message:'沒有這個角色：' + id + '（有：' + arr.map(x => x.id).join('、') + '）' });
+    let m;
+    if(avatarId){
+      m = avatarsOf(c).find(x => x.id === avatarId);
+      if(!m) return resolve({ ok:false, reason:'no_such_avatar', message: id + ' 沒有這具身體：' + avatarId + '（有：' + avatarsOf(c).map(x => x.id).join('、') + '）' });
+      if(m.use && !m.use.includes('room')) return resolve({ ok:false, reason:'unsupported', message: avatarId + ' 進不了房間' });
+    } else m = pickAvatar(c, 'room');
+    if(!m) return resolve({ ok:false, reason:'unsupported', message: c.name + ' 沒有能進房間的身體' });
+    const S = state, keep = { x: S.pos.x, z: S.pos.z, facing: S.facing, faceWant: S.faceWant };
+    const seq = window.__charLoadedSeq || 0;
+    window.__charLoadErr = null;
+    loadChar(asAvatar(c, m));
+    const t0 = performance.now();
+    const iv = setInterval(() => {
+      if((window.__charLoadedSeq || 0) !== seq){
+        clearInterval(iv);
+        S.pos.set(keep.x, 0, keep.z); S.want.copy(S.pos); S.facing = keep.facing; S.faceWant = keep.faceWant;
+        if(window.__charLoadErr) return resolve({ ok:false, reason:'load_failed', message:'載入失敗：' + window.__charLoadErr });
+        resolve({ ok:true, character: CHAR.characterId, avatar: CHAR.avatarId, file: CHAR.file });
+      } else if(performance.now() - t0 > 60000){ clearInterval(iv); resolve({ ok:false, reason:'timeout', message:'換人載入超過 60 秒' }); }
+    }, 100);
+  };
+  if(REG) go(REG); else registry().then(go);
+});
+
 /* 启动 */
 const q = new URLSearchParams(location.search);
 if(q.has('vrm')){
@@ -3596,7 +3629,7 @@ window.__FURN = FURN;          // 动作桥要用：家具表里有 spot/face/ac
    * outfitColors = { uniform: {top,bow,bottom,stockings,shoes}, uniform2: {...}, uniform3: {...} }，值是 "#RRGGBB"，沒寫＝照片原色。 */
   const outfitColors = { uniform: {}, uniform2: {}, uniform3: {} };
   const COLOR_SLOTS = ['top', 'bow', 'bottom', 'stockings', 'shoes'];
-  const UNI = createUniform({ THREE, ver: '20261216o' });
+  const UNI = createUniform({ THREE, ver: '20261216p' });
   const shoeBase = new Map();
   function tintShoes(hex){
     const v = window.__vrm; if (!v?.scene) return;
