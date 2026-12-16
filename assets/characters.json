@@ -41,7 +41,7 @@
     },
     {
       "id": "shiromoji",
-      "name": "シロモジ（原本預設）",
+      "name": "シロモジ（原本預設）白",
       "avatarModels": [
         {
           "id": "shiromoji-vrm",
@@ -62,7 +62,7 @@
     },
     {
       "id": "kuromoji",
-      "name": "クロモジ（原本預設）",
+      "name": "クロモジ（原本預設）黑",
       "avatarModels": [
         {
           "id": "kuromoji-vrm",
