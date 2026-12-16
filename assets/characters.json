@@ -38,6 +38,48 @@
         }
       ],
       "defaultAvatarModelId": "liora-vrm"
+    },
+    {
+      "id": "shiromoji",
+      "name": "シロモジ（原本預設）",
+      "avatarModels": [
+        {
+          "id": "shiromoji-vrm",
+          "kind": "vrm",
+          "label": "3D",
+          "src": "assets/vrm/shiromoji.vrm",
+          "use": [
+            "room"
+          ],
+          "credit": {
+            "author": "JumpJun",
+            "license": "VN3（個人使用；原檔不可再散布）",
+            "commercial": false
+          }
+        }
+      ],
+      "defaultAvatarModelId": "shiromoji-vrm"
+    },
+    {
+      "id": "kuromoji",
+      "name": "クロモジ（原本預設）",
+      "avatarModels": [
+        {
+          "id": "kuromoji-vrm",
+          "kind": "vrm",
+          "label": "3D",
+          "src": "assets/vrm/kuromoji.vrm",
+          "use": [
+            "room"
+          ],
+          "credit": {
+            "author": "JumpJun",
+            "license": "VN3（個人使用；原檔不可再散布）",
+            "commercial": false
+          }
+        }
+      ],
+      "defaultAvatarModelId": "kuromoji-vrm"
     }
   ]
 }
