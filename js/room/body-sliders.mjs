@@ -235,3 +235,18 @@ export const BODY_SLIDERS = {
     "T2": [0, 1, 0.2]
   },
 };
+
+/* 2026/12/18b 作者配衣數值（加融：「作者現在設定好的所有數值 你全部套上 人家有寫得你就跟著寫 沒有寫得不要增加」）
+ * 從買來的 .blend 逐檔讀出（原始清單：截圖與測試紀錄/作者數值_20261218/）。只放作者存檔裡 Body_2 真的設過的鍵；
+ * 穿著 when 裡任一件就套 set；沒穿就回原本預設（上面表裡的第三個數字）。
+ *   shiromoji：Shiromoji_v12.1_Blender.blend 穿毛衣＋寬褲＋涼鞋存檔 → Sweater=1、HighHeel=0.6596（早期版同樣毛衣檔 Sweater=1；有涼鞋的檔 HighHeel 都有開）。
+ *   kuromoji：Kuromoji_v12.0_Blender.blend 有比基尼（下身）存檔 → Bikini_3=1、T1=0、T2=0（整檔照抄）；沒比基尼就是 Basic 檔＝原本預設 T1=1、T2=0.2。 */
+export const AUTHOR_FIT = {
+  shiromoji: [
+    { when: ['Sandals'], set: { HighHeel: 0.6596 }, src: 'Shiromoji_v12.1_Blender.blend' },
+    { when: ['Sweater'], set: { Sweater: 1 }, src: 'Shiromoji_v12.1_Blender.blend' },
+  ],
+  kuromoji: [
+    { when: ['Bikini_Top', 'Bikini_bottom'], set: { Bikini_3: 1, T1: 0, T2: 0 }, src: 'Kuromoji_v12.0_Blender.blend' },
+  ],
+};

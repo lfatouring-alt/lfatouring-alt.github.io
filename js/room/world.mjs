@@ -28,22 +28,22 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261218a';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261218b';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261218a';
-import { createOutsideView } from './outside.mjs?v=20261218a';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261218a';
-import { createStrip } from './ledstrip.mjs?v=20261218a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261218b';
+import { createOutsideView } from './outside.mjs?v=20261218b';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261218b';
+import { createStrip } from './ledstrip.mjs?v=20261218b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261218a';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261218a';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS } from './body-sliders.mjs?v=20261218a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261218b';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261218b';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261218b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261218a';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261218b';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1381,7 +1381,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261218a'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261218b'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1672,7 +1672,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261218a';
+  const FRAME_VER = '?v=20261218b';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2284,7 +2284,7 @@ function loadChar(desc){
             if (!targets.length) return { ok: false, message: 'part 只能是 ' + has.join('、') + '（或 ' + Object.keys(S.alias || {}).join('、') + '）' };
             targets.forEach(n => on[n] = v === undefined || v === null ? !on[n] : !!v);
           }
-          apply(); remember();
+          apply(); remember(); window.__BODY?.outfit?.();   // 2026/12/18b 換衣服就套作者配衣數值
           return { ok: true, visible: has.filter(n => on[n]), hidden: has.filter(n => !on[n]) };
         },
         who: () => who,
@@ -2296,7 +2296,7 @@ function loadChar(desc){
         put(m) {
           if (!m || typeof m !== 'object') return;
           for (const [k, v] of Object.entries(m)) if (v && typeof v === 'object') MEM[k] = { ...(MEM[k] || {}), ...v };
-          if (who && MEM[who]) { has.forEach(n => { if (typeof MEM[who][n] === 'boolean') on[n] = MEM[who][n]; }); apply(); }
+          if (who && MEM[who]) { has.forEach(n => { if (typeof MEM[who][n] === 'boolean') on[n] = MEM[who][n]; }); apply(); window.__BODY?.outfit?.(); }
         },
       };
       if (window.__LAYER_SNAP) window.__LAYERS_MEM.put(window.__LAYER_SNAP);   // 快照比模型早到
@@ -2314,17 +2314,28 @@ function loadChar(desc){
       const clamp = (k, v) => +Math.min(T[k][1], Math.max(T[k][0], Number(v))).toFixed(3);
       const MEM = (window.__BODY_MEM ||= {});
       const val = {};
-      const load = () => keys.forEach(k => { const sv = who && MEM[who] ? MEM[who][k] : undefined; val[k] = typeof sv === 'number' && isFinite(sv) ? clamp(k, sv) : T[k][2]; });
+      /* 2026/12/18b 作者配衣數值（表在 body-sliders.mjs 的 AUTHOR_FIT）：作者存檔裡跟著衣服設的鍵，由穿著決定，不進記憶；沒穿就回原本預設。 */
+      const FIT = (who && AUTHOR_FIT[who] || []).map(r => ({ ...r, set: Object.fromEntries(Object.entries(r.set).filter(([k]) => keys.includes(k))) }));
+      const FITKEYS = new Set(FIT.flatMap(r => Object.keys(r.set)));
+      const fitNow = {};
+      const outfit = () => {
+        const L = window.__LAYERS?.state?.() || {};
+        for (const k of FITKEYS) { val[k] = T[k][2]; delete fitNow[k]; }
+        for (const r of FIT) if (r.when.some(n => L[n])) for (const [k, v] of Object.entries(r.set)) { val[k] = v; fitNow[k] = { v, by: r.when.filter(n => L[n]).join('+'), src: r.src }; }
+      };
+      const load = () => { keys.forEach(k => { const sv = who && MEM[who] ? MEM[who][k] : undefined; val[k] = !FITKEYS.has(k) && typeof sv === 'number' && isFinite(sv) ? clamp(k, sv) : T[k][2]; }); outfit(); };
       const apply = () => meshes.forEach(m => { for (const k of keys) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = val[k]; } });
       const changed = () => { const d = {}; keys.forEach(k => { if (val[k] !== T[k][2]) d[k] = val[k]; }); return d; };
-      const remember = () => { if (who && keys.length) MEM[who] = changed(); };
+      const remember = () => { if (who && keys.length) { const d = changed(); FITKEYS.forEach(k => delete d[k]); MEM[who] = d; } };
       load();
       window.__BODY = {
         has: () => keys.length > 0,
         who: () => who,
+        outfit() { if (!keys.length) return; outfit(); apply(); remember(); window.__poke && window.__poke(); window.__requestRender && window.__requestRender(2); },
+        fit: () => JSON.parse(JSON.stringify(fitNow)),
         set(key, value, reset) {
           if (!keys.length) return { ok: false, message: '這具身體沒有身體滑桿' };
-          if (reset && !key) keys.forEach(k => { val[k] = T[k][2]; });
+          if (reset && !key) { keys.forEach(k => { val[k] = T[k][2]; }); outfit(); }
           else {
             const k = String(key || '');
             if (!keys.includes(k)) return { ok: false, message: 'key 要是這些之一：' + keys.join('、') };
@@ -2336,10 +2347,10 @@ function loadChar(desc){
         },
         list: () => keys.map(k => ({ key: k, min: T[k][0], max: T[k][1], def: T[k][2], value: val[k] })),
         state: () => who && keys.length ? changed() : null,
-        describe() { if (!keys.length) return ''; const d = changed(); const e = Object.entries(d); return '；身體滑桿（' + who + '）：' + (e.length ? e.map(([k, v]) => k + '=' + v).join('、') : '全部原本預設'); },
+        describe() { if (!keys.length) return ''; const d = changed(); const e = Object.entries(d); return '；身體滑桿（' + who + '）：' + (e.length ? e.map(([k, v]) => k + '=' + v + (fitNow[k] && fitNow[k].v === v ? '（作者配' + fitNow[k].by + '）' : '')).join('、') : '全部原本預設'); },
       };
       window.__BODY_MEM_API = {   // 快照用：讀／寫每個角色記住的身體滑桿（{角色: {鍵: 值}}，只放跟原本預設不同的；某角色給 {} 就是全部回預設）
-        all: () => { remember(); return JSON.parse(JSON.stringify(MEM)); },
+        all: () => { remember(); for (const [c, rs] of Object.entries(AUTHOR_FIT)) if (MEM[c]) rs.forEach(r => Object.keys(r.set).forEach(k => delete MEM[c][k])); return JSON.parse(JSON.stringify(MEM)); },   // 2026/12/18b 作者配衣的鍵不進記憶
         put(m) {
           if (!m || typeof m !== 'object') return;
           for (const [c, v] of Object.entries(m)) if (v && typeof v === 'object') MEM[c] = { ...v };
