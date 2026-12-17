@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261217i';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261217j';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261217i';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261217i';
+import { createRegistry } from './js/brain/actions.mjs?v=20261217j';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261217j';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport } from './js/relay.mjs?v=20261217i';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport } from './js/relay.mjs?v=20261217j';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1606,7 +1606,10 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
     setTimeout(() => { canSave = true; }, 90000);   // 保險：開頁 90 秒後就算沒等到快照也開始存
     function onSnap(m, from) {
-      if (PLAIN_VIEWER) return;   // 觀看頁不套快照，開頁就是正常預設
+      /* 2026/12/17 同步修復：加融要「我的所有狀態我要可以同步…我在床上睡覺 我回來 打開會看到你在床上」。
+       * 觀看頁開頁時套用 ntfy 指令主題上最新一份有簽名的快照（send-act 每次站穩自動存，就是腦頁面的狀態）。
+       * 觀看頁仍不存不讀本機狀態、不回報；開著時照收指令，自動快照照舊不重套。 */
+      if (PLAIN_VIEWER && from !== 'backlog' && !(m && m.state && !m.state.auto)) return;
       if (from === 'backlog') {
         const loc = readLocal();
         if (loc && (!m || loc.t > m.t)) { m = { id: 'local-' + loc.t, t: loc.t, state: loc.state }; from = 'local'; }
