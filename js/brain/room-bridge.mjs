@@ -581,6 +581,22 @@ export function attachRoom(win, { registry } = {}) {
         return { ok: true, effect: '調整了身上的層' + L.describe() };
       },
     },
+    {
+      /* 2026/12/17l 身體滑桿（加融：「原始檔怎麼設定就按照那樣做」）：body {"key":"Breast_Big","value":0.5}／{"key":"Breast_Big","reset":true} 單一鍵回原本／{"reset":true} 全部回原本／{"list":true} 列出滑桿。
+         值會夾在原檔滑桿的最小～最大；每個角色各自記住，換人、重新整理不會自己變。 */
+      name: 'body',
+      description: '調整身體形狀滑桿（照買來原檔的形態鍵與範圍；衣服原本有同名鍵的會跟著）',
+      intent: '調整身材',
+      schema: { key: { type: 'text', required: false }, value: { type: 'num', required: false }, reset: { type: 'bool', required: false }, list: { type: 'bool', required: false } },
+      run: (w, { key, value, reset, list }) => {
+        const Bd = win.__BODY;
+        if (!Bd) return { ok: false, reason: 'no_body', by: 'room', message: '身體還沒載好' };
+        if (list) return { ok: true, effect: '身體滑桿（' + Bd.who() + '）：' + Bd.list().map(s => s.key + '[' + s.min + '～' + s.max + ']=' + s.value).join(' ') };
+        const r = Bd.set(key, value, reset);
+        if (!r.ok) return { ok: false, reason: 'bad_key', by: 'room', message: r.message };
+        return { ok: true, effect: '調整了身體滑桿' + Bd.describe() };
+      },
+    },
   ];
 
   R.registerAll(defs);

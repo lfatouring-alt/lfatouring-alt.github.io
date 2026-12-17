@@ -81,7 +81,7 @@ export function createRegistry({ now = () => Date.now(), strictNames = false } =
       if (GEOMETRY_KEYS.has(k.toLowerCase())) throw new Error(`schema 字段 ${k} 是几何量，不该出现在动作里`);
       const f = schema[k];
       if (!isPlain(f)) throw new Error(`schema.${k} 必须是描述对象`);
-      if (!['entity', 'enum', 'int', 'bool', 'text'].includes(f.type))
+      if (!['entity', 'enum', 'int', 'num', 'bool', 'text'].includes(f.type))   // 2026/12/17l num：小數（身體滑桿）
         throw new Error(`schema.${k}.type 不支持：${f.type}`);
     }
 
@@ -165,6 +165,8 @@ export function createRegistry({ now = () => Date.now(), strictNames = false } =
         if (!Number.isInteger(v)) return { ok: false, reason: 'bad_arg', field: k, by: 'her' };
         if (f.min !== undefined && v < f.min) return { ok: false, reason: 'out_of_range', field: k, by: 'her' };
         if (f.max !== undefined && v > f.max) return { ok: false, reason: 'out_of_range', field: k, by: 'her' };
+      } else if (f.type === 'num') {   // 2026/12/17l
+        if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, reason: 'bad_arg', field: k, by: 'her' };
       } else if (f.type === 'bool') {
         if (typeof v !== 'boolean') return { ok: false, reason: 'bad_arg', field: k, by: 'her' };
       } else if (f.type === 'text') {
@@ -265,6 +267,7 @@ export function createRegistry({ now = () => Date.now(), strictNames = false } =
       if (f.type === 'entity') return `${field}: ${f.kinds ? f.kinds.join('|') : '实体'}`;
       if (f.type === 'enum') return `${field}: ${f.values.join('|')}`;
       if (f.type === 'int') return `${field}: 整数${f.min !== undefined ? `(${f.min}~${f.max ?? '∞'})` : ''}`;
+      if (f.type === 'num') return `${field}: 数字`;   // 2026/12/17l
       if (f.type === 'bool') return `${field}: 是/否`;
       return `${field}: 文本`;
     });
