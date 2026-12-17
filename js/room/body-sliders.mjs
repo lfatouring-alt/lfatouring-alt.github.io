@@ -244,9 +244,9 @@ export const BODY_SLIDERS = {
 export const AUTHOR_FIT = {
   shiromoji: [
     { when: ['Sandals'], set: { HighHeel: 0.6596 }, src: 'Shiromoji_v12.1_Blender.blend' },
-    { when: ['Sweater'], set: { Sweater: 1 }, src: 'Shiromoji_v12.1_Blender.blend' },
+    { when: ['Sweater'], set: { Sweater: 1, 'Sweater/Sweater.001': 0 }, src: 'Shiromoji_v12.1_Blender.blend' },   // 2026/12/18c 衣服鍵：同檔毛衣 Sweater.001=0（早期版是 1，照現行版）
   ],
   kuromoji: [
-    { when: ['Bikini_Top', 'Bikini_bottom'], set: { Bikini_3: 1, T1: 0, T2: 0 }, src: 'Kuromoji_v12.0_Blender.blend' },
+    { when: ['Bikini_Top', 'Bikini_bottom'], set: { Bikini_3: 1, T1: 0, T2: 0, 'Bikini_bottom/Key 1': 0.3659, 'Necklace_Spider/Key 1': 0.5, 'Cat_Ears/Casquette_Twintails': 0 }, src: 'Kuromoji_v12.0_Blender.blend' },   // 2026/12/18c 衣服鍵：只放那個檔看得到的部件；Boots 藏著不套、Necklace Key 2 我們的網格沒有、雙馬尾網格不同不套
   ],
 };

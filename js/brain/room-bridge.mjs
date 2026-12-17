@@ -587,10 +587,13 @@ export function attachRoom(win, { registry } = {}) {
       name: 'body',
       description: '調整身體形狀滑桿（照買來原檔的形態鍵與範圍；衣服原本有同名鍵的會跟著）',
       intent: '調整身材',
-      schema: { key: { type: 'text', required: false }, value: { type: 'num', required: false }, reset: { type: 'bool', required: false }, list: { type: 'bool', required: false } },
-      run: (w, { key, value, reset, list }) => {
+      schema: { key: { type: 'text', required: false }, value: { type: 'num', required: false }, reset: { type: 'bool', required: false }, list: { type: 'bool', required: false }, mesh: { type: 'text', required: false } },
+      run: (w, { key, value, reset, list, mesh }) => {
         const Bd = win.__BODY;
         if (!Bd) return { ok: false, reason: 'no_body', by: 'room', message: '身體還沒載好' };
+        /* 2026/12/18c 衣服自己的形態鍵：body {"mesh":"Bikini_bottom","key":"Key 1","value":0.3659}／加 "reset":true 回原檔值／{"mesh":"Bikini_bottom","list":true} 列出 */
+        if (mesh && list) return { ok: true, effect: '衣服鍵（' + mesh + '）：' + Bd.clothList(mesh).map(s => s.key + '(原' + s.def + ')=' + s.value).join(' ') };
+        if (mesh) key = mesh + '/' + (key || '');
         if (list) return { ok: true, effect: '身體滑桿（' + Bd.who() + '）：' + Bd.list().map(s => s.key + '[' + s.min + '～' + s.max + ']=' + s.value).join(' ') };
         const r = Bd.set(key, value, reset);
         if (!r.ok) return { ok: false, reason: 'bad_key', by: 'room', message: r.message };
