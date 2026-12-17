@@ -28,22 +28,22 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261217l';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261218a';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261217l';
-import { createOutsideView } from './outside.mjs?v=20261217l';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261217l';
-import { createStrip } from './ledstrip.mjs?v=20261217l';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261218a';
+import { createOutsideView } from './outside.mjs?v=20261218a';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261218a';
+import { createStrip } from './ledstrip.mjs?v=20261218a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261217l';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261217l';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS } from './body-sliders.mjs?v=20261217l';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261218a';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261218a';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS } from './body-sliders.mjs?v=20261218a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261217l';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261218a';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1381,7 +1381,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261217l'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261218a'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1672,7 +1672,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261217l';
+  const FRAME_VER = '?v=20261218a';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2247,10 +2247,6 @@ function loadChar(desc){
     (() => {
       const LNAME = new Set();
       const SETS = {
-        /* 2026/12/17 修復第一批 (25)：莉歐拉補回白也有的 9 件（貓耳、尾巴、耳環、藤蔓、毛衣藤蔓、涼鞋、泳裝三件），可以穿脫；預設先藏起來，她原本的樣子不變 */
-        liora: { names: ['ShortHair', 'Cat_Ears', 'Tail', 'Earrings_Kuromoji', 'Vine', 'Sweater', 'Sweater_Vine', 'Sweater_Jewerly', 'WidePants', 'Sandals', 'Underwear_Top', 'Underwear_Bottom', 'Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'],
-          off: ['Cat_Ears', 'Tail', 'Earrings_Kuromoji', 'Vine', 'Sweater_Vine', 'Sandals', 'Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'],   /* 2026/12/17 鞋子不見：涼鞋改回預設穿（原本白預設有穿） */
-          alias: { hair: ['ShortHair'], underwear: ['Underwear_Top', 'Underwear_Bottom'], swimsuit_all: ['Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'], sweater_all: ['Sweater', 'Sweater_Vine', 'Sweater_Jewerly'] } },
         shiromoji: { names: ['ShortHair', 'Cat_Ears', 'Tail', 'Earrings_Kuromoji', 'Vine', 'Sweater', 'Sweater_Vine', 'Sweater_Jewerly', 'WidePants', 'Sandals', 'Underwear_Top', 'Underwear_Bottom', 'Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'],
           off: ['Underwear_Top', 'Underwear_Bottom', 'Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'],
           alias: { hair: ['ShortHair'], underwear: ['Underwear_Top', 'Underwear_Bottom'], swimsuit_all: ['Swimsuit', 'Swimsuit_Jewerly', 'Swimsuit_Vine'], sweater_all: ['Sweater', 'Sweater_Vine', 'Sweater_Jewerly'] } },
@@ -2264,7 +2260,7 @@ function loadChar(desc){
       const found = {};
       vrm?.scene?.traverse(o => { if (o.isMesh || o.isSkinnedMesh) { const n = String(o.name || ''); (found[n] ||= []).push(o); const pn = String(o.parent?.name || ''); if (pn && pn !== n) (found[pn] ||= []).push(o); } });
       const file = String(CHAR.file || url || '');
-      let who = /kuromoji\.vrm/i.test(file) ? 'kuromoji' : (/shiromoji\.vrm/i.test(file) ? 'shiromoji' : (found['Underwear_Top'] ? 'liora' : null));
+      let who = /kuromoji\.vrm/i.test(file) ? 'kuromoji' : (/shiromoji\.vrm/i.test(file) ? 'shiromoji' : (/liora\.vrm/i.test(file) && found['Underwear_Top'] ? 'shiromoji' : null)   /* 2026/12/18a liora 角色已移除，舊 liora.vrm 當白 */);
       if (who === 'kuromoji' && !found['Twintails']) who = null;
       if (who === 'shiromoji' && !found['Swimsuit']) who = null;
       const S = who ? SETS[who] : null;
@@ -2311,7 +2307,7 @@ function loadChar(desc){
        跟分層記憶一樣，每個角色各自記住（只記跟原本預設不同的鍵），換人、重新載入都照記住的；沒記過的角色就是原本預設。莉歐拉跟白用同一個原檔、同一張表。 */
     (() => {
       const who = window.__LAYERS?.who?.() || null;
-      const T = who ? BODY_SLIDERS[who === 'liora' ? 'shiromoji' : who] : null;
+      const T = who ? BODY_SLIDERS[who] : null;
       const meshes = [];
       vrm?.scene?.traverse(o => { if (o.morphTargetDictionary && o.morphTargetInfluences) meshes.push(o); });
       const keys = T ? Object.keys(T).filter(k => meshes.some(m => m.morphTargetDictionary[k] !== undefined)) : [];
@@ -3679,7 +3675,10 @@ window.__switchChar = (id, avatarId) => new Promise(resolve => {
 /* 启动 */
 const q = new URLSearchParams(location.search);
 if(q.has('vrm')){
-  loadVRM(q.get('vrm'), q.get('vrm').split('/').pop());
+  /* 2026/12/18a 房間只留黑白：直接載入時登記成該角色（不再是 local），舊網址的 liora.vrm 改載白 */
+  const vq = /liora\.vrm(\?|$)/i.test(q.get('vrm')) ? 'assets/vrm/shiromoji.vrm' : q.get('vrm');
+  const vid = /shiromoji\.vrm/i.test(vq) ? 'shiromoji' : (/kuromoji\.vrm/i.test(vq) ? 'kuromoji' : null);
+  loadVRM(vq, vq.split('/').pop(), vid ? { id: vid, characterId: vid, avatarId: vid + '-vrm' } : undefined);
   registry().then(reg => { REG = reg; window.__REG = REG; });   // 2026/12/16：?vrm= 載入時也讀註冊表，換人面板才列得出角色
 } else {
   registry().then(reg => {

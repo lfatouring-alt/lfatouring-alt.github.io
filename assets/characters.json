@@ -4,42 +4,6 @@
   "note": "一个角色 = 一份人设 + 多套身体。身体按 kind 区分（vrm / live2d）。开源版这里是空的：模型有各自的授权，不能随仓库分发。把 .vrm 拖进页面会自动登记到这里，或者照 assets/README-角色注册表.md 手写一条。",
   "characters": [
     {
-      "id": "liora",
-      "name": "莉歐拉",
-      "avatarModels": [
-        {
-          "id": "liora-vrm",
-          "kind": "vrm",
-          "label": "3D",
-          "src": "assets/vrm/liora.vrm",
-          "use": [
-            "room"
-          ],
-          "credit": {
-            "author": "JumpJun（キャラクター素体「シロモジ」v12.1）／莉歐拉配色",
-            "license": "VN3（個人使用；原檔不可再散布）",
-            "commercial": false
-          },
-          "note": "2026/12/17 換成 BOOTH 購買的シロモジ（訂單 92485088）"
-        },
-        {
-          "id": "liora-vroid",
-          "kind": "vrm",
-          "label": "舊3D",
-          "src": "assets/vrm/liora_vroid.vrm",
-          "use": [
-            "room"
-          ],
-          "credit": {
-            "author": "pixiv Inc. / VRoid",
-            "license": "VRM Public License 1.0",
-            "commercial": false
-          }
-        }
-      ],
-      "defaultAvatarModelId": "liora-vrm"
-    },
-    {
       "id": "shiromoji",
       "name": "シロモジ（原本預設）白",
       "avatarModels": [
