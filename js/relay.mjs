@@ -134,6 +134,28 @@ export function startRelay() {
   return es;
 }
 
+/* 2026/12/19 永久存檔：讀網站上的 room-save.json（箱子用私鑰簽名的最後狀態，不會過期）。
+ * 驗簽方式跟 ntfy 訊息一樣；不檢查時間（存檔本來就可能是很多天前的）。讀不到、驗不過就回 null。 */
+async function verifySaved(raw) {
+  try {
+    const { p, s } = JSON.parse(raw);
+    const key = await crypto.subtle.importKey('jwk', PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, Uint8Array.from(atob(s), c => c.charCodeAt(0)), new TextEncoder().encode(p));
+    if (!ok) return null;
+    const m = JSON.parse(p);
+    return m && typeof m.t === 'number' ? { m } : null;
+  } catch { return null; }
+}
+export async function fetchSavedState() {
+  try {
+    const r = await fetch('room-save.json?nocache=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return null;
+    const c = await verifySaved(await r.text());
+    if (!c || c.m.type !== 'snapshot' || !c.m.state) return null;
+    return c.m;
+  } catch { return null; }
+}
+
 /* 2026/12/15 zh 回報：POST 到回報主題（只寫得進去、讀不出來）。失敗不影響動作。 */
 export function relayReport(obj) {
   if (!LISTEN) return Promise.resolve();

@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261218c';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261219a';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261218c';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261218c';
+import { createRegistry } from './js/brain/actions.mjs?v=20261219a';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261219a';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport } from './js/relay.mjs?v=20261218c';   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261219a';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1505,7 +1505,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           const fu = (window.__FURN || []).find(f => f.userData && f.userData.action === want);
           if (fu) { S.faceWant = S.facing = fu.userData.face || 0; }
           if (typeof sn.facing === 'number' && isFinite(sn.facing)) { S.faceWant = S.facing = sn.facing; }
-          if (want === 'stand' && typeof sn.x === 'number' && typeof sn.z === 'number') S.pos.set(sn.x, 0, sn.z);
+          if (typeof sn.x === 'number' && typeof sn.z === 'number' && isFinite(sn.x) && isFinite(sn.z)) S.pos.set(sn.x, 0, sn.z);   // 2026/12/19 永久存檔：坐、坐桌前、躺也照存的位置放回（有存座標時）
           S.want.copy(S.pos);
           done.push('pose:' + want);
         }
@@ -1560,7 +1560,13 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           if (window.__BODY_MEM_API) window.__BODY_MEM_API.put(sn.body);
           done.push('body:' + JSON.stringify(sn.body));
         }
-        if (Number.isInteger(sn.daylight) && window.__setDaylight) { window.__setDaylight(sn.daylight); done.push('daylight:' + sn.daylight); }
+        /* 2026/12/19 永久存檔：窗外光永遠照台灣時間，存檔裡就算有 daylight 也不套用（原本會套到下一個時間點） */
+        if (sn.expr !== undefined) {   // 2026/12/19 永久存檔：表情（set_emotion）也存、也恢復；null = 沒有表情
+          const okE = sn.expr === null || ['happy', 'angry', 'sad', 'relaxed', 'surprised'].includes(sn.expr);
+          if (okE) { S.expr = sn.expr; done.push('expr:' + (sn.expr || 'none')); }
+        }
+        if (Number.isInteger(sn.stateRev)) window.__SAVE_REV = sn.stateRev;
+        if (Number.isInteger(sn.rev)) window.__SAVE_REV = sn.rev;
         /* 3 手机：姿势摆好之后再拿起或收回；要拿就等手机模型载好（最多 10 秒） */
         if (sn.phone === 'held' || sn.phone === 'parked') {
           const P = window.__phone;
@@ -1575,7 +1581,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         window.__SNAPSHOT_APPLIED = { id: m.id, from, t: m.t, done };
         console.log('[snapshot] 套用（' + from + '）：' + done.join(' '));
       } catch (err) {
-        console.warn('[snapshot] 套用失败（房间照默认）：' + ((err && err.message) || err));
+        console.warn('[snapshot] 套用失敗（保留目前樣子，不重設成預設）：' + ((err && err.message) || err)); window.__SNAPSHOT_FAILED = { id: m && m.id, from, error: String((err && err.message) || err) };
       }
     }
     /* ---- 2026/12/15 zh 傳送與回報（加融 21:36 定案）----
@@ -1609,6 +1615,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         layers: window.__LAYERS_MEM ? window.__LAYERS_MEM.all() : (window.__LAYER_SNAP || undefined),   // 2026/12/17k 分層記憶
         body: window.__BODY_MEM_API ? window.__BODY_MEM_API.all() : (window.__BODY_SNAP || undefined),   // 2026/12/17l 身體滑桿記憶
         near: window.__near ? ((window.__near() || {}).label || null) : null,
+        expr: S.expr === undefined ? null : S.expr,   // 2026/12/19 永久存檔：表情
       };
     }
     window.__fullState = fullState;
@@ -1627,17 +1634,30 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
     addEventListener('pagehide', saveLocal);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
     setTimeout(() => { canSave = true; }, 90000);   // 保險：開頁 90 秒後就算沒等到快照也開始存
+    /* 2026/12/19 永久存檔（加融：「我要跟線上遊戲一樣 我這邊每次打開網頁 就是我們最後狀態繼續」「12小時那個我看不用了吧」）：
+     * 開頁時同時拿 ntfy 最新快照（只留 12 小時）和網站上簽名的 room-save.json（永不過期），加上腦頁面自己的本機存檔，
+     * 有 rev 的比 rev，大的贏；rev 一樣或都沒有 rev 就比時間，新的贏。這樣超過 12 小時沒動作、ntfy 快照被清掉，也會回到最後狀態。 */
+    const savedFileP = STATIC ? fetchSavedState().catch(() => null) : Promise.resolve(null);
+    const revOf = m => (m && m.state && Number.isInteger(m.state.rev)) ? m.state.rev : 0;
+    const better = (a, b) => { if (!a) return false; if (!b) return true; const ra = revOf(a), rb = revOf(b); return ra !== rb ? ra > rb : (a.t || 0) > (b.t || 0); };
+    let bootApplied = false;
     function onSnap(m, from) {
       /* 2026/12/17 同步修復：加融要「我的所有狀態我要可以同步…我在床上睡覺 我回來 打開會看到你在床上」。
        * 觀看頁開頁時套用 ntfy 指令主題上最新一份有簽名的快照（send-act 每次站穩自動存，就是腦頁面的狀態）。
        * 觀看頁仍不存不讀本機狀態、不回報；開著時照收指令，自動快照照舊不重套。 */
       if (PLAIN_VIEWER && from !== 'backlog' && !(m && m.state && !m.state.auto)) return;
       if (from === 'backlog') {
+        return savedFileP.then(f => {
+        if (f && better(f, m)) { m = f; from = 'file'; }
         const loc = readLocal();
-        if (loc && (!m || loc.t > m.t)) { m = { id: 'local-' + loc.t, t: loc.t, state: loc.state }; from = 'local'; }
-        if (!m) { canSave = true; return; }
+        if (loc) { const lm = { id: 'local-' + loc.t, t: loc.t, state: loc.state }; if (better(lm, m)) { m = lm; from = 'local'; } }
+        if (!m) { canSave = true; bootApplied = true; console.log('[snapshot] 開頁沒有任何存檔可用，保持開頁原本的樣子'); return; }
+        bootApplied = true;
+        console.log('[snapshot] 開頁選用 ' + from + '（rev ' + revOf(m) + '）');
         return applySnapshot(m, from).finally(() => { canSave = true; });
+        });
       }
+      if (PLAIN_VIEWER && m && m.state && m.state.persist && !bootApplied) return;   // 開頁還沒選完之前，永久存檔的重發不另外套
       if (m && m.state && m.state.auto) return;   // 自動快照是給之後才打開的頁面用的；開著的頁面自己做過同一串動作，不重套（不瞬移）
       return applySnapshot(m, from);
     }
