@@ -83,6 +83,8 @@ export function procedural() {
         d.set(name, a);
       };
 
+      const t = inst.t, S = inst.armSign, LS = inst.legSign;
+
       if (w > 0) {
         /* 腿：左腿相位，右腿反相。
          * 负的 x 是**抬腿向前**——这是坐姿搜出来的（applyPose 里 THIGH=-1.75 让大腿抬平）。 */
@@ -114,7 +116,6 @@ export function procedural() {
        *  · 在桌前時手臂是 IK 擺的（手要在桌面上），所以上臂、小臂不加偏移，
        *    只動手腕和手指，免得手離開桌面。
        *  · 站著時骨盆左右擺，大腿反向補回去，腳才會一直踩在原地。 */
-      const t = inst.t, S = inst.armSign, LS = inst.legSign;
       const n = (f, seed) => (Math.sin(t * f + seed) * 0.55
         + Math.sin(t * f * 1.73 + seed * 2.1) * 0.30
         + Math.sin(t * f * 2.91 + seed * 3.7) * 0.15);
