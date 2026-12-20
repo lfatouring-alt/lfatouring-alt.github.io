@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261220a';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261220b';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261220a';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261220a';
+import { createRegistry } from './js/brain/actions.mjs?v=20261220b';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261220b';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261220a';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261220b';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -865,13 +865,13 @@ R.register({
 /* 2026/12/16 p 遠端換人 switch_char {"id":"shiromoji", "avatar":"（身體 id，可省略）"} */
 R.register({
   name: 'switch_char',
-  description: '換角色或換身體：id 是角色（shiromoji 或 kuromoji），avatar 是身體 id，省略就用預設身體。位置不變。',
+  description: '換角色或換身體：id 是角色（shiromoji、kuromoji、milkylulu、milkylulu_mint 或 milkylulu_orange），avatar 是身體 id，省略就用預設身體。位置不變。',
   intent: '換角色',
   schema: { id: { type: 'text', max: 40 }, avatar: { type: 'text', max: 40, required: false } },
   run: async (w, { id, avatar }) => {
     if (!window.__switchChar) return { ok: false, reason: 'unsupported', message: '換人功能還沒準備好' };
     if (!id) return { ok: false, reason: 'missing_arg', message: '要給 id' };
-    if (!['shiromoji', 'kuromoji'].includes(String(id))) return { ok: false, reason: 'no_such_character', message: '沒有這個角色：' + id + '（只有：shiromoji、kuromoji）' };   // 2026/12/18a 房間只留黑白
+    if (!['shiromoji', 'kuromoji', 'milkylulu', 'milkylulu_mint', 'milkylulu_orange'].includes(String(id))) return { ok: false, reason: 'no_such_character', message: '沒有這個角色：' + id + '（只有：shiromoji、kuromoji、milkylulu、milkylulu_mint、milkylulu_orange）' };   // 2026/12/18a 房間只留黑白；2026/12/20 加 Milky Lulu
     const r = await window.__switchChar(String(id), avatar ? String(avatar) : null);
     if (!r.ok) return { ok: false, reason: r.reason, message: r.message };
     return { ok: true, effect: '換成 ' + r.character + '（' + r.avatar + '）' };
@@ -1486,7 +1486,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
       try {
         await waitForVrm();
         if (sn.character === 'liora' || sn.character === 'local') sn.character = 'shiromoji';   // 2026/12/18a 舊快照的 liora 當成白
-        if (typeof sn.character === 'string' && ['shiromoji', 'kuromoji'].includes(sn.character) && window.__switchChar) {   // 2026/12/17k 快照記住角色：重新整理／重開後換回快照裡的角色
+        if (typeof sn.character === 'string' && ['shiromoji', 'kuromoji', 'milkylulu', 'milkylulu_mint', 'milkylulu_orange'].includes(sn.character) && window.__switchChar) {   // 2026/12/17k 快照記住角色：重新整理／重開後換回快照裡的角色
           const cur = window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id || null) : null;
           const curId = (!cur || cur === 'local' || cur === 'liora') ? 'shiromoji' : cur;   // 2026/12/18a ?vrm= 直接載入時 id 是 local，預設就是白
           if (curId !== sn.character) {
