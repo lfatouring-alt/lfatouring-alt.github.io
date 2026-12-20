@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261221b';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261221c';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261221b';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221b';
+import { createRegistry } from './js/brain/actions.mjs?v=20261221c';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221c';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221b';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221c';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -865,14 +865,18 @@ R.register({
 /* 2026/12/16 p 遠端換人 switch_char {"id":"shiromoji", "avatar":"（身體 id，可省略）"} */
 R.register({
   name: 'switch_char',
-  description: '換角色或換身體：id 是角色（shiromoji、kuromoji、milkylulu、milkylulu_mint 或 milkylulu_orange），avatar 是身體 id，省略就用預設身體。位置不變。',
+  description: '換角色或換身體：id 是角色（shiromoji、kuromoji 或 milkylulu），avatar 是身體 id，省略就用預設身體。位置不變。',
   intent: '換角色',
   schema: { id: { type: 'text', max: 40 }, avatar: { type: 'text', max: 40, required: false } },
   run: async (w, { id, avatar }) => {
     if (!window.__switchChar) return { ok: false, reason: 'unsupported', message: '換人功能還沒準備好' };
     if (!id) return { ok: false, reason: 'missing_arg', message: '要給 id' };
-    if (!['shiromoji', 'kuromoji', 'milkylulu', 'milkylulu_mint', 'milkylulu_orange'].includes(String(id))) return { ok: false, reason: 'no_such_character', message: '沒有這個角色：' + id + '（只有：shiromoji、kuromoji、milkylulu、milkylulu_mint、milkylulu_orange）' };   // 2026/12/18a 房間只留黑白；2026/12/20 加 Milky Lulu
+    const OLD_LULU = { milkylulu_mint: 'mint', milkylulu_orange: 'orange' };   // 2026/12/21c 露露三合一：舊名字改成同一個露露＋那套配色
+    const oldPreset = OLD_LULU[String(id)] || null;
+    if (oldPreset) { id = 'milkylulu'; avatar = null; }
+    if (!['shiromoji', 'kuromoji', 'milkylulu'].includes(String(id))) return { ok: false, reason: 'no_such_character', message: '沒有這個角色：' + id + '（只有：shiromoji、kuromoji、milkylulu）' };   // 2026/12/18a 房間只留黑白；2026/12/20 加 Milky Lulu；2026/12/21c 露露只留一個
     const r = await window.__switchChar(String(id), avatar ? String(avatar) : null);
+    if (r.ok && oldPreset) window.__LULU_COLOR?.preset(oldPreset);
     if (!r.ok) return { ok: false, reason: r.reason, message: r.message };
     return { ok: true, effect: '換成 ' + r.character + '（' + r.avatar + '）' };
   },
@@ -917,6 +921,22 @@ R.register({
     if (!S || typeof on !== 'boolean') return { ok: false, reason: 'unsupported', message: 'set_gaze 要給 on: true 或 false' };
     S.gaze = on;
     return { ok: true, effect: '視線追蹤' + (on ? '打開了，看向鏡頭' : '關掉了，頭擺正') };
+  },
+});
+
+/* 2026/12/21c 露露配色 set_lulu_color：'{"preset":"mint"}' 整套換；'{"slot":"underwear","color":"orange"}' 單件混搭（slot：underwear、jacket、inner、skirt、shoes、hair、accessories、all）；'{"reset":true}' 全部回粉紅。 */
+R.register({
+  name: 'set_lulu_color',
+  description: '換露露的配色：preset 整套換 pink／mint／orange；slot＋color 單件換（underwear 內衣襪子、jacket 外套、inner 內搭、skirt 裙子、shoes 鞋子、hair 頭髮、accessories 髮飾、all 全部）；reset 全部回粉紅。',
+  intent: '換露露配色',
+  schema: { preset: { type: 'text', max: 10, required: false }, slot: { type: 'text', max: 20, required: false }, color: { type: 'text', max: 10, required: false }, reset: { type: 'bool', required: false } },
+  run: (w, a) => {
+    const L = window.__LULU_COLOR;
+    if (!L) return { ok: false, reason: 'unsupported', message: '露露配色還沒準備好' };
+    const r = L.set(a || {});
+    if (!r.ok) return { ok: false, reason: 'bad_arg', message: r.message };
+    const c = r.colors;
+    return { ok: true, effect: '露露配色：內衣襪子 ' + c.underwear + '、外套 ' + c.jacket + '、內搭 ' + c.inner + '、裙子 ' + c.skirt + '、鞋子 ' + c.shoes + '、頭髮 ' + c.hair + '、髮飾 ' + c.accessories, luluColors: c };
   },
 });
 
@@ -1500,6 +1520,8 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
       try {
         await waitForVrm();
         if (sn.character === 'liora' || sn.character === 'local') sn.character = 'shiromoji';   // 2026/12/18a 舊快照的 liora 當成白
+        let luluOldPreset = null;
+        if (sn.character === 'milkylulu_mint' || sn.character === 'milkylulu_orange') { luluOldPreset = sn.character === 'milkylulu_mint' ? 'mint' : 'orange'; sn.character = 'milkylulu'; if (sn.avatar) sn.avatar = 'milkylulu-vrm'; }   // 2026/12/21c 舊快照的 mint／orange 露露當成同一個露露
         if (typeof sn.character === 'string' && ['shiromoji', 'kuromoji', 'milkylulu', 'milkylulu_mint', 'milkylulu_orange'].includes(sn.character) && window.__switchChar) {   // 2026/12/17k 快照記住角色：重新整理／重開後換回快照裡的角色
           const cur = window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id || null) : null;
           const curId = (!cur || cur === 'local' || cur === 'liora') ? 'shiromoji' : cur;   // 2026/12/18a ?vrm= 直接載入時 id 是 local，預設就是白
@@ -1522,6 +1544,12 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           if (typeof sn.x === 'number' && typeof sn.z === 'number' && isFinite(sn.x) && isFinite(sn.z)) S.pos.set(sn.x, 0, sn.z);   // 2026/12/19 永久存檔：坐、坐桌前、躺也照存的位置放回（有存座標時）
           S.want.copy(S.pos);
           done.push('pose:' + want);
+        }
+        /* 2026/12/21c 露露配色：快照有記就照快照；沒記而舊快照角色是 mint／orange 就整套那色；都沒有就全部 pink */
+        {
+          const wantLulu = (sn.luluColors && typeof sn.luluColors === 'object') ? sn.luluColors : (luluOldPreset ? { underwear: luluOldPreset, jacket: luluOldPreset, inner: luluOldPreset, skirt: luluOldPreset, shoes: luluOldPreset, hair: luluOldPreset, accessories: luluOldPreset } : null);
+          if (window.__LULU_COLOR) window.__LULU_COLOR.put(wantLulu); else window.__LULU_COLOR_SNAP = wantLulu;
+          done.push('luluColors:' + JSON.stringify(window.__LULU_COLOR ? window.__LULU_COLOR.get() : wantLulu));
         }
         /* 2026/12/21 視線追蹤開關：快照有記就照快照，沒記（舊存檔）就關 */
         if (S) { S.gaze = sn.gaze === true; done.push('gaze:' + (S.gaze ? 'on' : 'off')); }
@@ -1633,6 +1661,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         near: window.__near ? ((window.__near() || {}).label || null) : null,
         expr: S.expr === undefined ? null : S.expr,   // 2026/12/19 永久存檔：表情
         gaze: !!S.gaze,   // 2026/12/21 視線追蹤開關（預設關）
+        luluColors: window.__LULU_COLOR ? window.__LULU_COLOR.get() : (window.__LULU_COLORS ? { ...window.__LULU_COLORS } : undefined),   // 2026/12/21c 露露配色
       };
     }
     window.__fullState = fullState;

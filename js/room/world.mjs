@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221b';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221c';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261221b';
-import { createRomGuard } from './anim/rom.mjs?v=20261221b';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261221b';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261221b';
-import { createStrip } from './ledstrip.mjs?v=20261221b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261221c';
+import { createRomGuard } from './anim/rom.mjs?v=20261221c';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261221c';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261221c';
+import { createStrip } from './ledstrip.mjs?v=20261221c';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261221b';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221b';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261221c';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221c';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221c';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261221b';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261221c';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221b'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221c'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261221b';
+  const FRAME_VER = '?v=20261221c';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2285,14 +2285,6 @@ function loadChar(desc){
           mat: { Jacket: 'Tops_01_CLOTH', Inner: 'Onepiece_00_CLOTH', Skirt: 'Bottoms_01_CLOTH', Shoes: 'Shoes_01_CLOTH', Scrunchie: 'HAIR_02', Hairpin: 'HAIR_07', Headband: 'HAIR_08', CatEarHeadband: 'HAIR_09' },
           tex: { Socks: 'socks', Underwear: 'underwear' },
           alias: { jacket: ['Jacket'], inner: ['Inner'], top: ['Inner'], skirt: ['Skirt'], shoes: ['Shoes'], socks: ['Socks'], underwear: ['Underwear'], scrunchie: ['Scrunchie'], hairpin: ['Hairpin'], headband: ['Headband'], catearheadband: ['CatEarHeadband'], cat_ears: ['CatEarHeadband'] } },
-        milkylulu_mint: { names: ['Jacket', 'Inner', 'Skirt', 'Shoes', 'Socks', 'Underwear', 'Scrunchie', 'Hairpin', 'Headband', 'CatEarHeadband'], off: [],
-          mat: { Jacket: 'Tops_01_CLOTH', Inner: 'Onepiece_00_CLOTH', Skirt: 'Bottoms_01_CLOTH', Shoes: 'Shoes_01_CLOTH', Scrunchie: 'HAIR_02', Hairpin: 'HAIR_07', Headband: 'HAIR_08', CatEarHeadband: 'HAIR_09' },
-          tex: { Socks: 'socks', Underwear: 'underwear' },
-          alias: { jacket: ['Jacket'], inner: ['Inner'], top: ['Inner'], skirt: ['Skirt'], shoes: ['Shoes'], socks: ['Socks'], underwear: ['Underwear'], scrunchie: ['Scrunchie'], hairpin: ['Hairpin'], headband: ['Headband'], catearheadband: ['CatEarHeadband'], cat_ears: ['CatEarHeadband'] } },
-        milkylulu_orange: { names: ['Jacket', 'Inner', 'Skirt', 'Shoes', 'Socks', 'Underwear', 'Scrunchie', 'Hairpin', 'Headband', 'CatEarHeadband'], off: [],
-          mat: { Jacket: 'Tops_01_CLOTH', Inner: 'Onepiece_00_CLOTH', Skirt: 'Bottoms_01_CLOTH', Shoes: 'Shoes_01_CLOTH', Scrunchie: 'HAIR_02', Hairpin: 'HAIR_07', Headband: 'HAIR_08', CatEarHeadband: 'HAIR_09' },
-          tex: { Socks: 'socks', Underwear: 'underwear' },
-          alias: { jacket: ['Jacket'], inner: ['Inner'], top: ['Inner'], skirt: ['Skirt'], shoes: ['Shoes'], socks: ['Socks'], underwear: ['Underwear'], scrunchie: ['Scrunchie'], hairpin: ['Hairpin'], headband: ['Headband'], catearheadband: ['CatEarHeadband'], cat_ears: ['CatEarHeadband'] } },
       };
       const ZH = { ShortHair: '頭髮', Underwear_Top: '內衣上身', Underwear_Bottom: '內衣下身', WidePants: '寬褲', Sweater: '毛衣', Sweater_Jewerly: '毛衣項鍊',
         Cat_Ears: '貓耳', Tail: '尾巴', Earrings_Kuromoji: '耳環', Vine: '藤蔓', Sweater_Vine: '毛衣藤蔓', Sandals: '涼鞋', Swimsuit: '泳裝', Swimsuit_Jewerly: '泳裝飾品', Swimsuit_Vine: '泳裝藤蔓',
@@ -2303,8 +2295,6 @@ function loadChar(desc){
       const file = String(CHAR.file || url || '');
       let who = /kuromoji\.vrm/i.test(file) ? 'kuromoji' : (/shiromoji\.vrm/i.test(file) ? 'shiromoji' : (/liora\.vrm/i.test(file) && found['Underwear_Top'] ? 'shiromoji' : null)   /* 2026/12/18a liora 角色已移除，舊 liora.vrm 當白 */);
       if (!who && /MilkyLulu_MixPink_ps/i.test(file)) who = 'milkylulu';   // 2026/12/20 Milky Lulu 三色
-      if (!who && /MilkyLulu_MintGray_ps/i.test(file)) who = 'milkylulu_mint';
-      if (!who && /MilkyLulu_OrangePurple_ps/i.test(file)) who = 'milkylulu_orange';
       if (who === 'kuromoji' && !found['Twintails']) who = null;
       if (who === 'shiromoji' && !found['Swimsuit']) who = null;
       const S = who ? SETS[who] : null;
@@ -2320,12 +2310,12 @@ function loadChar(desc){
         if (!S || !S.tex) return;
         const socks = has.includes('Socks') ? on.Socks : true, under = has.includes('Underwear') ? on.Underwear : true;
         const kind = socks && under ? 'orig' : (under ? 'nosocks' : (socks ? 'nounderwear' : 'bare'));
-        const color = who === 'milkylulu_mint' ? 'MintGray' : (who === 'milkylulu_orange' ? 'OrangePurple' : 'MixPink');
+        const color = LULU_FILE[luluColors().underwear] || 'MixPink';   // 2026/12/21c 三合一：身體（內衣＋襪子）顏色看 luluColors.underwear
         const mats = [];
         vrm?.scene?.traverse(o => { if (o.material) for (const mm of (Array.isArray(o.material) ? o.material : [o.material])) if (mm && /Body_00_SKIN/.test(String(mm.name || '')) && !mats.includes(mm)) mats.push(mm); });
         mats.forEach(mm => { if (mm.userData.milkyOrigMap === undefined) mm.userData.milkyOrigMap = mm.map || null; if (mm.userData.milkyOrigShade === undefined) mm.userData.milkyOrigShade = mm.shadeMultiplyTexture || null; });   // 2026/12/20c 陰影貼圖 _ShadeTexture 也是同一張身體貼圖，要一起存
         const put = tex => { mats.forEach(mm => { mm.map = tex; if ('shadeMultiplyTexture' in mm) mm.shadeMultiplyTexture = tex; mm.needsUpdate = true; }); window.__poke && window.__poke(); window.__requestRender && window.__requestRender(2); };   // 2026/12/20c 主貼圖與陰影貼圖一起換，不然陰影裡還留著襪子內衣
-        if (kind === 'orig') { mats.forEach(mm => { if (mm.userData.milkyOrigMap !== undefined && mm.map !== mm.userData.milkyOrigMap) { mm.map = mm.userData.milkyOrigMap; mm.needsUpdate = true; } if ('shadeMultiplyTexture' in mm && mm.userData.milkyOrigShade !== undefined && mm.shadeMultiplyTexture !== mm.userData.milkyOrigShade) { mm.shadeMultiplyTexture = mm.userData.milkyOrigShade; mm.needsUpdate = true; } }); return; }   // 2026/12/20c 還原時陰影貼圖也還原
+        if (kind === 'orig' && color === 'MixPink') { mats.forEach(mm => { if (mm.userData.milkyOrigMap !== undefined && mm.map !== mm.userData.milkyOrigMap) { mm.map = mm.userData.milkyOrigMap; mm.needsUpdate = true; } if ('shadeMultiplyTexture' in mm && mm.userData.milkyOrigShade !== undefined && mm.shadeMultiplyTexture !== mm.userData.milkyOrigShade) { mm.shadeMultiplyTexture = mm.userData.milkyOrigShade; mm.needsUpdate = true; } }); return; }   // 2026/12/20c 還原時陰影貼圖也還原；2026/12/21c 只有粉紅（本體原檔）才還原，薄荷灰／橘紫的完整身體用抽出來的 _body_orig.png
         const key = color + '_' + kind;
         if (TEXC[key]) { put(TEXC[key]); return; }
         const src0 = mats.find(mm => mm.userData.milkyOrigMap)?.userData.milkyOrigMap;
@@ -2337,9 +2327,78 @@ function loadChar(desc){
           // 載好時再看一次目前狀態，避免連續切換時套到舊的
           const s2 = on.Socks !== false, u2 = on.Underwear !== false;
           const k2 = s2 && u2 ? 'orig' : (u2 ? 'nosocks' : (s2 ? 'nounderwear' : 'bare'));
-          if (k2 === kind) put(t);
+          if (k2 === kind && (LULU_FILE[luluColors().underwear] || 'MixPink') === color) put(t);   // 2026/12/21c 顏色也要對得上
         }, undefined, e => console.warn('[milky] 身體貼圖載入失敗', key, e));
       };
+      /* 2026/12/21c 露露三合一（加融：「留現在這個露露就好 服裝那些都要在喔」）：只留 MixPink 本體，薄荷灰、橘紫的衣服／內衣／鞋子／頭髮／髮飾貼圖抽到 assets/milky/，
+         在同一個身體上換色。luluColors 七格：underwear（身體貼圖，含內衣襪子）、jacket、inner、skirt、shoes、hair（HAIR_01、03～06）、accessories（髮圈 HAIR_02、髮夾 HAIR_07、髮箍 HAIR_08、貓耳髮箍 HAIR_09）。
+         預設全部 pink；pink 就是本體原檔貼圖，直接還原載入時存下的原貼圖。 */
+      const LULU_FILE = { pink: 'MixPink', mint: 'MintGray', orange: 'OrangePurple' };
+      const LULU_SLOTS = ['underwear', 'jacket', 'inner', 'skirt', 'shoes', 'hair', 'accessories'];
+      const LULU_MATS = { jacket: ['Tops_01_CLOTH'], inner: ['Onepiece_00_CLOTH'], skirt: ['Bottoms_01_CLOTH'], shoes: ['Shoes_01_CLOTH'],
+        hair: ['HAIR_01', 'HAIR_03', 'HAIR_04', 'HAIR_05', 'HAIR_06'], accessories: ['HAIR_02', 'HAIR_07', 'HAIR_08', 'HAIR_09'] };
+      const LULU_SLOT_ALIAS = { underwear: 'underwear', body: 'underwear', socks: 'underwear', jacket: 'jacket', inner: 'inner', top: 'inner', skirt: 'skirt', shoes: 'shoes', shoe: 'shoes', hair: 'hair', accessories: 'accessories', accessory: 'accessories', all: 'all' };
+      const luluColors = () => { const c = (window.__LULU_COLORS ||= {}); LULU_SLOTS.forEach(k => { if (!LULU_FILE[c[k]]) c[k] = 'pink'; }); return c; };
+      const isLulu = () => who === 'milkylulu';
+      const luluMats = sub => { const a = []; vrm?.scene?.traverse(o => { if (o.material) for (const mm of (Array.isArray(o.material) ? o.material : [o.material])) if (mm && String(mm.name || '').includes(sub) && !a.includes(mm)) a.push(mm); }); return a; };
+      const saveOrig = mm => { if (mm.userData.luluOrigMap === undefined) mm.userData.luluOrigMap = mm.map || null; if (mm.userData.luluOrigShade === undefined) mm.userData.luluOrigShade = mm.shadeMultiplyTexture || null; };
+      const putTex = (mats, tex) => mats.forEach(mm => { mm.map = tex; if ('shadeMultiplyTexture' in mm && mm.shadeMultiplyTexture) mm.shadeMultiplyTexture = tex; mm.needsUpdate = true; });
+      const restoreOrig = mats => mats.forEach(mm => { if (mm.userData.luluOrigMap !== undefined) mm.map = mm.userData.luluOrigMap; if ('shadeMultiplyTexture' in mm && mm.userData.luluOrigShade !== undefined) mm.shadeMultiplyTexture = mm.userData.luluOrigShade; mm.needsUpdate = true; });
+      const LULU_WANT = {};   // 每個材質目前要的顏色，非同步載好時對不上就不套
+      const applySlot = slot => {
+        if (!isLulu() || slot === 'underwear') return;
+        const color = luluColors()[slot];
+        for (const sub of LULU_MATS[slot]) {
+          const mats = luluMats(sub); if (!mats.length) continue;
+          mats.forEach(saveOrig);
+          LULU_WANT[sub] = color;
+          if (color === 'pink') { restoreOrig(mats); continue; }
+          const file = LULU_MATS[slot].length > 1 ? sub.toLowerCase().replace('_', '') : slot;   // hair01…hair09 或 jacket/inner/skirt/shoes
+          const key = LULU_FILE[color] + '_' + file;
+          if (TEXC[key]) { putTex(mats, TEXC[key]); continue; }
+          const src0 = mats.find(mm => mm.userData.luluOrigMap)?.userData.luluOrigMap;
+          const pv = (location.search.match(/[?&]v=([^&]+)/) || [])[1] || '';
+          new THREE.TextureLoader().load('assets/milky/MilkyLulu_' + key + '.png' + (pv ? '?v=' + encodeURIComponent(pv) : ''), t => {
+            if (src0) { t.flipY = src0.flipY; t.colorSpace = src0.colorSpace; t.wrapS = src0.wrapS; t.wrapT = src0.wrapT; t.channel = src0.channel; if (src0.offset) t.offset.copy(src0.offset); if (src0.repeat) t.repeat.copy(src0.repeat); }
+            else { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; }
+            t.anisotropy = 8; t.needsUpdate = true; TEXC[key] = t;
+            if (LULU_WANT[sub] === color) { putTex(mats, t); window.__poke && window.__poke(); window.__requestRender && window.__requestRender(2); }
+          }, undefined, e => console.warn('[milky] 配色貼圖載入失敗', key, e));
+        }
+        window.__poke && window.__poke(); window.__requestRender && window.__requestRender(2);
+      };
+      const applyColors = () => { if (!isLulu()) return; LULU_SLOTS.forEach(applySlot); applyTex(); };
+      const luluReport = () => ({ ...luluColors() });
+      window.__LULU_COLOR = {
+        isLulu,
+        get: luluReport,
+        set(a) {
+          a = a || {};
+          if (!isLulu()) return { ok: false, message: '現在不是露露（milkylulu），先 switch_char milkylulu' };
+          const c = luluColors();
+          if (a.reset === true) { LULU_SLOTS.forEach(k => c[k] = 'pink'); }
+          else if (a.preset !== undefined && a.preset !== null) {
+            const p = String(a.preset).toLowerCase(); if (!LULU_FILE[p]) return { ok: false, message: 'preset 只能是 pink、mint、orange' };
+            LULU_SLOTS.forEach(k => c[k] = p);
+          } else {
+            const slot = LULU_SLOT_ALIAS[String(a.slot || '').toLowerCase()], col = String(a.color || '').toLowerCase();
+            if (!slot) return { ok: false, message: 'slot 只能是 ' + LULU_SLOTS.join('、') + '、all（或給 preset）' };
+            if (!LULU_FILE[col]) return { ok: false, message: 'color 只能是 pink、mint、orange' };
+            if (slot === 'all') LULU_SLOTS.forEach(k => c[k] = col); else c[slot] = col;
+          }
+          applyColors();
+          return { ok: true, colors: luluReport() };
+        },
+        put(o) {   // 快照還原：沒記（舊存檔）就全部 pink
+          const c = luluColors();
+          LULU_SLOTS.forEach(k => { c[k] = (o && LULU_FILE[o[k]]) ? o[k] : 'pink'; });
+          applyColors();
+          return luluReport();
+        },
+        preset(p) { if (!LULU_FILE[p]) return; const c = luluColors(); LULU_SLOTS.forEach(k => c[k] = p); applyColors(); },
+      };
+      if (window.__LULU_COLOR_SNAP !== undefined) { const snp = window.__LULU_COLOR_SNAP; window.__LULU_COLOR_SNAP = undefined; window.__LULU_COLOR.put(snp); }   // 快照比模型早到
+      else if (isLulu()) applyColors();
       const apply = () => { has.forEach(n => { if (S && S.tex && S.tex[n]) return; found[n].forEach(o => { o.visible = on[n]; }); }); applyTex(); };
       const lab = n => n + '(' + (ZH[n] || n) + ')';
       window.__LAYERS = {
@@ -2366,6 +2425,7 @@ function loadChar(desc){
         put(m) {
           if (!m || typeof m !== 'object') return;
           for (const [k, v] of Object.entries(m)) if (v && typeof v === 'object') MEM[k] = { ...(MEM[k] || {}), ...v };
+          for (const old of ['milkylulu_mint', 'milkylulu_orange']) if (MEM[old]) { if (!m.milkylulu) MEM.milkylulu = { ...(MEM.milkylulu || {}), ...MEM[old] }; delete MEM[old]; }   // 2026/12/21c 舊的 mint／orange 分層併回 milkylulu
           if (who && MEM[who]) { has.forEach(n => { if (typeof MEM[who][n] === 'boolean') on[n] = MEM[who][n]; }); apply(); window.__BODY?.outfit?.(); }
         },
       };

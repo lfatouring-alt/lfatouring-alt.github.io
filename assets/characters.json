@@ -66,50 +66,6 @@
         }
       ],
       "defaultAvatarModelId": "milkylulu-vrm"
-    },
-    {
-      "id": "milkylulu_mint",
-      "name": "Milky Lulu_Mint",
-      "avatarModels": [
-        {
-          "id": "milkylulu_mint-vrm",
-          "kind": "vrm",
-          "label": "3D",
-          "src": "assets/vrm/MilkyLulu_MintGray_ps_v1_0.vrm",
-          "use": [
-            "room"
-          ],
-          "fit": 1.29,
-          "credit": {
-            "author": "ぷちVRoid工房:ぷちぬーい",
-            "license": "BOOTH 購買（個人使用）",
-            "commercial": false
-          }
-        }
-      ],
-      "defaultAvatarModelId": "milkylulu_mint-vrm"
-    },
-    {
-      "id": "milkylulu_orange",
-      "name": "Milky Lulu_Orange",
-      "avatarModels": [
-        {
-          "id": "milkylulu_orange-vrm",
-          "kind": "vrm",
-          "label": "3D",
-          "src": "assets/vrm/MilkyLulu_OrangePurple_ps_v1_0.vrm",
-          "use": [
-            "room"
-          ],
-          "fit": 1.29,
-          "credit": {
-            "author": "ぷちVRoid工房:ぷちぬーい",
-            "license": "BOOTH 購買（個人使用）",
-            "commercial": false
-          }
-        }
-      ],
-      "defaultAvatarModelId": "milkylulu_orange-vrm"
     }
   ]
 }
