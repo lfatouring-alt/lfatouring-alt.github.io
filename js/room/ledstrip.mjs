@@ -7,7 +7,7 @@
  * 地板不做假倒影（居家實拍乾地板沒有倒影）；空氣霧不做（居家實拍沒有）。陽台拉門玻璃、電腦螢幕各加一點燈條倒影。
  * 角色另外一盞小點光 stripFill（計畫值 ×0.4），從一開始就在（強度 0），不改燈數。 */
 
-/* 色值是進色調映射之前的線性值，紅橙黃綠青藍紫跟陽台燈 RGB（v=20261220e）完全同一組（已照 ACES 預補償），另外加粉、暖白。 */
+/* 色值是進色調映射之前的線性值，紅橙黃綠青藍紫跟陽台燈 RGB（v=20261220f）完全同一組（已照 ACES 預補償），另外加粉、暖白。 */
 export const STRIP_COLORS = { red: [1, 0, 0], orange: [1, 0.15, 0], yellow: [1, 0.6, 0], green: [0, 1, 0.18], cyan: [0, 0.78, 1], blue: [0, 0.05, 1], purple: [0.2, 0, 1], pink: [1, 0.05, 0.38], warm: [1, 0.5, 0.18] };
 export const STRIP_ZH = { red: '紅', orange: '橙', yellow: '黃', green: '綠', cyan: '青', blue: '藍', purple: '紫', pink: '粉', warm: '暖白' };
 export const STRIP_MODES = { solid: '單色固定', breathe: '單色呼吸', cycle: '多色循環呼吸' };
