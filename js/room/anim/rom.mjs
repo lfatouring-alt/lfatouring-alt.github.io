@@ -77,6 +77,18 @@ export function buildRomTable(armSign = -1) {
     T[side + 'ThumbProximal']   = [-0.80, 0.80, -0.45, 0.45, zTProx[0], zTProx[1]];
     T[side + 'ThumbDistal']     = [-0.20, 0.20, -0.20, 0.20, zTDist[0], zTDist[1]];
   }
+  /* 2026/12/20 腿部表是照 VRM 1.0 的軸寫的；VRM 0.x（露露）腿的 X 軸與 Z 軸相反（實測），
+   * 所以姿勢把腿的 X/Z 翻號之後，腿的 X 範圍與大腿 Z 範圍也要跟著鏡射，不然坐姿大腿 +1.75 會被夾到 0.70、膝蓋 -1.70 會被夾到 0。 */
+  if (S > 0) {
+    for (const n of ['leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'leftToes', 'rightToes']) {
+      const L = T[n];
+      [L[0], L[1]] = [-L[1], -L[0]];
+    }
+    for (const n of ['leftUpperLeg', 'rightUpperLeg']) {
+      const L = T[n];
+      [L[4], L[5]] = [-L[5], -L[4]];
+    }
+  }
   return T;
 }
 

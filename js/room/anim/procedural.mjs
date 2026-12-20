@@ -41,6 +41,7 @@ export function procedural() {
       if (typeof host.bone !== 'function')
         throw new Error('程序化动作要 host.bone(name)——没有骨头就没法动');
       return { bone: host.bone, armSign: (typeof host.armSign === 'number' ? host.armSign : 1),
+        legSign: (typeof host.legSign === 'number' ? host.legSign : 1),   // 2026/12/20 腿部 X/Z 軸：VRM 1.0 = +1、VRM 0.x = -1
         applied: new Map(), phase: 0, w: 0, t: 0, speed: 0,
         breath: 0, fidget: { next: 4 + Math.random() * 6, t: -1, side: 'left', amt: 0 } };
     },
@@ -85,15 +86,15 @@ export function procedural() {
       if (w > 0) {
         /* 腿：左腿相位，右腿反相。
          * 负的 x 是**抬腿向前**——这是坐姿搜出来的（applyPose 里 THIGH=-1.75 让大腿抬平）。 */
-        put('leftUpperLeg',  -s * A_THIGH * w);
-        put('rightUpperLeg',  s * A_THIGH * w);
+        put('leftUpperLeg',  LS * -s * A_THIGH * w);
+        put('rightUpperLeg',  LS * s * A_THIGH * w);
         /* 膝盖只往一个方向弯（正 x）。什么时候弯：腿往前扫的那半个周期。
          * 用 cos 的符号挑出来，不是"一直弯"——一直弯就是蹲着走。 */
-        put('leftLowerLeg',  Math.max(0,  c) * A_KNEE * w);
-        put('rightLowerLeg', Math.max(0, -c) * A_KNEE * w);
+        put('leftLowerLeg',  LS * Math.max(0,  c) * A_KNEE * w);
+        put('rightLowerLeg', LS * Math.max(0, -c) * A_KNEE * w);
         /* 脚踝反向补一点：不补的话脚尖一路朝下，像踮着脚。 */
-        put('leftFoot',  -Math.max(0,  c) * A_KNEE * 0.35 * w);
-        put('rightFoot', -Math.max(0, -c) * A_KNEE * 0.35 * w);
+        put('leftFoot',  LS * -Math.max(0,  c) * A_KNEE * 0.35 * w);
+        put('rightFoot', LS * -Math.max(0, -c) * A_KNEE * 0.35 * w);
 
         /* 手：和同侧的腿反相。左腿在前时左手在后。 */
         put('leftUpperArm',   s * A_ARM * w);
@@ -113,7 +114,7 @@ export function procedural() {
        *  · 在桌前時手臂是 IK 擺的（手要在桌面上），所以上臂、小臂不加偏移，
        *    只動手腕和手指，免得手離開桌面。
        *  · 站著時骨盆左右擺，大腿反向補回去，腳才會一直踩在原地。 */
-      const t = inst.t, S = inst.armSign;
+      const t = inst.t, S = inst.armSign, LS = inst.legSign;
       const n = (f, seed) => (Math.sin(t * f + seed) * 0.55
         + Math.sin(t * f * 1.73 + seed * 2.1) * 0.30
         + Math.sin(t * f * 2.91 + seed * 3.7) * 0.15);
@@ -145,37 +146,37 @@ export function procedural() {
       if (standing) {
         const ws = n(0.045, 0.7) * idleW;               // -1..1：正 = 重心往左腳
         put('hips', 0, n(0.06, 3.3) * 0.02 * idleW, ws * 0.028);
-        put('leftUpperLeg',  0, 0, -ws * 0.028);
-        put('rightUpperLeg', 0, 0, -ws * 0.028);
+        put('leftUpperLeg',  0, 0, LS * -ws * 0.028);
+        put('rightUpperLeg', 0, 0, LS * -ws * 0.028);
         put('spine', 0, -n(0.06, 3.3) * 0.012 * idleW, -ws * 0.016);
         put('chest', 0, 0, -ws * 0.010);
         // 沒承重那隻腳的膝蓋放鬆彎一點，大腿和腳踝各補一半，腳掌維持平貼地板
         const kL = Math.max(0, -ws) * 0.10, kR = Math.max(0, ws) * 0.10;
-        put('leftUpperLeg',  -kL * 0.5); put('leftLowerLeg',  kL); put('leftFoot',  -kL * 0.5);
-        put('rightUpperLeg', -kR * 0.5); put('rightLowerLeg', kR); put('rightFoot', -kR * 0.5);
+        put('leftUpperLeg',  LS * -kL * 0.5); put('leftLowerLeg',  LS * kL); put('leftFoot',  LS * -kL * 0.5);
+        put('rightUpperLeg', LS * -kR * 0.5); put('rightLowerLeg', LS * kR); put('rightFoot', LS * -kR * 0.5);
         // 腳踝偶爾往外轉一點點、腳趾頭動一下
         put('leftFoot',  0,  n(0.05, 4.4) * 0.03 * idleW, 0);
         put('rightFoot', 0, -n(0.05, 6.1) * 0.03 * idleW, 0);
-        put('leftToes',  n(0.08, 1.9) * 0.05 * idleW);
-        put('rightToes', n(0.08, 7.3) * 0.05 * idleW);
+        put('leftToes',  LS * n(0.08, 1.9) * 0.05 * idleW);
+        put('rightToes', LS * n(0.08, 7.3) * 0.05 * idleW);
       }
 
       /* 坐著：小腿輕輕晃、腳踝點一點、膝蓋稍微開合。坐墊上的骨盆不動。 */
       if (seated) {
-        put('leftLowerLeg',  n(0.10, 2.0) * 0.035);
-        put('rightLowerLeg', n(0.10, 5.5) * 0.035);
-        put('leftFoot',  n(0.17, 1.1) * 0.07, n(0.06, 3.0) * 0.04, 0);
-        put('rightFoot', n(0.17, 4.2) * 0.07, -n(0.06, 8.0) * 0.04, 0);
-        put('leftUpperLeg',  0, 0,  n(0.05, 2.7) * 0.02);
-        put('rightUpperLeg', 0, 0, -n(0.05, 2.7) * 0.02);
-        put('leftToes',  n(0.09, 0.3) * 0.06);
-        put('rightToes', n(0.09, 9.1) * 0.06);
+        put('leftLowerLeg',  LS * n(0.10, 2.0) * 0.035);
+        put('rightLowerLeg', LS * n(0.10, 5.5) * 0.035);
+        put('leftFoot',  LS * n(0.17, 1.1) * 0.07, n(0.06, 3.0) * 0.04, 0);
+        put('rightFoot', LS * n(0.17, 4.2) * 0.07, -n(0.06, 8.0) * 0.04, 0);
+        put('leftUpperLeg',  0, 0,  LS * n(0.05, 2.7) * 0.02);
+        put('rightUpperLeg', 0, 0, LS * -n(0.05, 2.7) * 0.02);
+        put('leftToes',  LS * n(0.09, 0.3) * 0.06);
+        put('rightToes', LS * n(0.09, 9.1) * 0.06);
       }
 
       /* 躺著：腳掌偶爾晃一下。 */
       if (lying) {
-        put('leftFoot',  n(0.07, 1.5) * 0.06);
-        put('rightFoot', n(0.07, 6.6) * 0.06);
+        put('leftFoot',  LS * n(0.07, 1.5) * 0.06);
+        put('rightFoot', LS * n(0.07, 6.6) * 0.06);
       }
 
       /* 手臂：除了書桌前（IK），上臂和小臂都小小地動。 */

@@ -11,7 +11,10 @@
  */
 import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestures.mjs';
 
-export function createPerf({ nbone, state }) {
+export function createPerf({ nbone, state, getArmSign }) {
+  /* 2026/12/20 手勢的 Z 分量是照 VRM 1.0 寫的；VRM 0.x（露露）肩膀／手臂的 Z 軸相反，要翻號 */
+  const ZFLIP_BONES = new Set(['leftShoulder','rightShoulder','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand']);
+  const zFlip = () => (typeof getArmSign === 'function' && getArmSign() > 0 ? -1 : 1);
 
 /* ============================================================
    五点五、表现层 —— 她"怎么动"，不是"动不动"
@@ -123,7 +126,8 @@ function perfTick(dt){
     /* sample() 会顺手做三件事：夹 u、滤掉白名单外的骨头、限幅。
      * 页面这一侧只负责"加上去"，不负责"该不该加"——那是词的属性。 */
     const off = gestSample(PERF.g.kind, u) || {};
-    for(const name in off) perfSpin(name, off[name]);
+    const zf = zFlip();
+    for(const name in off){ const v = off[name]; perfSpin(name, (zf < 0 && ZFLIP_BONES.has(name)) ? [v[0], v[1], -v[2]] : v); }
     if(u >= 1){ perfClear(); PERF.done.push(PERF.g.kind); PERF.g = null; }
   }
 

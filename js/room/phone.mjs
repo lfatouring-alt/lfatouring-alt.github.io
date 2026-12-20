@@ -19,8 +19,8 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261220f';
-import { clampWristQuat } from './anim/rom.mjs?v=20261220f';
+import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261220g';
+import { clampWristQuat } from './anim/rom.mjs?v=20261220g';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -71,7 +71,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261220f', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261220g', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -160,6 +160,12 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
       new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0)));
     obj.position.set(-PHONE.grip.fwd / s, -PHONE.grip.palm / s, 0);
+    /* 2026/12/20 露露（VRM 0.x）：實測右手正規化骨在 T 字時相對身體轉了 180°（繞 Y），手指方向是手骨 +X（VRM 1.0 是 -X），
+     * 手骨 Y（掌心方向）相同。所以手機在手裡要再繞手骨 Y 轉 180°，位置的 X 也翻號，長邊才順著手指、背面貼掌心。 */
+    if (armSignOf() > 0) {
+      obj.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0));
+      obj.position.x = -obj.position.x;
+    }
   }
 
   /* 右手那幾根骨頭「扣掉每幀偏移」之後的樣子 = 姿勢本來的樣子 */
@@ -228,6 +234,8 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     const qw = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
     const pq = new THREE.Quaternion(); hand.parent.getWorldQuaternion(pq);
     const qRel = pq.invert().multiply(qw);
+    // 2026/12/20 露露（VRM 0.x）：手骨 +X 才是手指方向，手腕目標再繞手骨 Y 轉 180°（局部右乘）
+    if (armSignOf() > 0) qRel.multiply(new THREE.Quaternion(0, 1, 0, 0));
     const RAD = Math.PI / 180;
     const wristRes = clampWristQuat(THREE, qRel, 'right', armSignOf(), {
       maxRadial: 18 * RAD, maxUlnar: 32 * RAD, maxFlex: 70 * RAD, maxExt: 36 * RAD, maxTwist: 85 * RAD,

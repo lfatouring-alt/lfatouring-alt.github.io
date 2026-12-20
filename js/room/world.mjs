@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261220f';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261220g';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261220f';
-import { createRomGuard } from './anim/rom.mjs?v=20261220f';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261220f';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261220f';
-import { createStrip } from './ledstrip.mjs?v=20261220f';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261220g';
+import { createRomGuard } from './anim/rom.mjs?v=20261220g';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261220g';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261220g';
+import { createStrip } from './ledstrip.mjs?v=20261220g';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261220f';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261220f';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261220f';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261220g';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261220g';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261220g';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261220f';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261220g';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261220f'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261220g'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261220f';
+  const FRAME_VER = '?v=20261220g';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -1864,6 +1864,7 @@ function mountAnim(){
     ANIM = ANIM_SET.create(q.get('anim'), {
       bone: nbone, state, three: THREE,
       armSign: vrm?.meta?.metaVersion === '1' ? -1 : 1,   // 手臂/手指左右轉向的正負號（VRM 1.0 和 0.x 相反）
+      legSign: vrm?.meta?.metaVersion === '1' ? 1 : -1,   // 2026/12/20 腿部 X/Z 軸（VRM 1.0 和 0.x 相反）
       root: vrm.scene,
       loader,
       clipUrl: q.get('clips'),
@@ -2531,7 +2532,7 @@ function runIK(){
   if(!vrm?.humanoid || !state.ik) return;
   // 目标点按"她的朝向"算：forward 是脸朝的方向，right 是她的右手边
   const f = new THREE.Vector3(Math.sin(state.facing), 0, Math.cos(state.facing));
-  const r = new THREE.Vector3(f.z, 0, -f.x);
+  const r = new THREE.Vector3(-f.z, 0, f.x);   // 2026/12/20 她的右手邊（原本 (f.z, 0, -f.x) 其實是左手邊，桌前左右手目標對調、兩手交叉）
   const P = state.pos;
   const down = new THREE.Vector3(0, -1, 0.35);      // 肘朝下偏后，别往外翻
   const put = (side, fwd, side_off, y) => solveArm(side,
@@ -2582,6 +2583,10 @@ function relaxHands(armSign, curl){
   });
 }
 
+/* 2026/12/20 腿部軸向：實測正規化骨架，大腿／小腿／腳的 X 軸與 Z 軸在 VRM 0.x（露露）和 VRM 1.0（白、黑）方向相反
+ * （+X 在 1.0 把膝蓋往後帶、在 0.x 往前帶；+Z 在 1.0 把左膝往外、在 0.x 往內）。手臂的 armSign 不管腿，所以腿另外用 legSign。 */
+const legSign = () => (vrm?.meta?.metaVersion === '1' ? 1 : -1);
+
 function applyPose(name){
   const h = vrm?.humanoid;
   if(!h) return;
@@ -2620,15 +2625,16 @@ function applyPose(name){
    * 肩膀往下沉一點（左肩 z 負 = 往下，實測）；上臂從 1.05 放到 1.27（含肩膀下沉後離垂直約 15°）
    * （原本約 30°），手腕離大腿外側還有空隙；手肘往前彎 0.28，不鎖直。 */
   if(name === 'stand'){
-    set('leftShoulder',  0, 0, -0.045);
-    set('rightShoulder', 0, 0,  0.045);
+    set('leftShoulder',  0, 0, -armSign * 0.045);   // 2026/12/20 原本照 VRM 1.0 寫死，VRM 0.x 肩膀會反向上抬
+    set('rightShoulder', 0, 0,  armSign * 0.045);
     set('leftUpperArm',  0, -0.14,  armSign * 1.27);
     set('rightUpperArm', 0,  0.14, -armSign * 1.27);
     set('leftLowerArm',  0, -0.28,  armSign * 0.04);
     set('rightLowerArm', 0,  0.28, -armSign * 0.04);
   }
   // 站著膝蓋不鎖死：大腿、膝蓋、腳踝各一點點，腳掌還是平的
-  ['left','right'].forEach(s=>{ set(s+'UpperLeg', -0.03, 0, 0); set(s+'LowerLeg', 0.06, 0, 0); set(s+'Foot', -0.03, 0, 0); });
+  const LS = legSign();
+  ['left','right'].forEach(s=>{ set(s+'UpperLeg', LS * -0.03, 0, 0); set(s+'LowerLeg', LS * 0.06, 0, 0); set(s+'Foot', LS * -0.03, 0, 0); });
 
   state.lift = 0; state.tiltX = 0;
   state.walking = false;
@@ -2639,12 +2645,12 @@ function applyPose(name){
     state.pos.set(CHAIR.x, 0, CHAIR.z);
     // 大腿抬平、小腿垂下、脚踩地
     const THIGH = -1.75, KNEE = 1.70;   // 搜出来的：膝落在髋高、踝落在 0.263
-    if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.x  = THIGH;
-    if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.x = THIGH;
-    if(nbone('leftLowerLeg'))  nbone('leftLowerLeg').rotation.x  = KNEE;
-    if(nbone('rightLowerLeg')) nbone('rightLowerLeg').rotation.x = KNEE;
-    if(nbone('leftFoot'))  nbone('leftFoot').rotation.x  = -0.1;
-    if(nbone('rightFoot')) nbone('rightFoot').rotation.x = -0.1;
+    if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.x  = LS * THIGH;
+    if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.x = LS * THIGH;
+    if(nbone('leftLowerLeg'))  nbone('leftLowerLeg').rotation.x  = LS * KNEE;
+    if(nbone('rightLowerLeg')) nbone('rightLowerLeg').rotation.x = LS * KNEE;
+    if(nbone('leftFoot'))  nbone('leftFoot').rotation.x  = LS * -0.1;
+    if(nbone('rightFoot')) nbone('rightFoot').rotation.x = LS * -0.1;
     // 下沉量 = 座面 - 她的髋高。换人以后髋高变了，这里跟着变，
     // 否则新模型会坐在空气里或者陷进椅子
     state.lift = CHAIR.seat - body().hipsY;   // 2026/12/15 k：椅子加高，坐下去的高度改用椅面高度
@@ -2673,13 +2679,13 @@ function applyPose(name){
     state.tiltX = -Math.PI/2;
     // 髋骨离床面 0.115（参考模型实测）。按髋高比例缩放，换人也贴得住
     state.lift = BED.surf + 0.115 * (body().hipsY / B.hipsY);
-    if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.z  =  0.10;
-    if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.z = -0.10;
+    if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.z  =  LS * 0.10;
+    if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.z = -LS * 0.10;
     // 2026/12/14 躺著放鬆：手臂貼著身體側邊、手肘微彎；一邊膝蓋微彎；腳尖自然往外倒；頭微微側
     armsDown(1.25, 0.18);
     relaxHands(armSign, 0.7);
-    set('leftUpperLeg', -0.06, 0, 0.10); set('leftLowerLeg', 0.12, 0, 0);
-    set('leftFoot', 0.35, 0.10, 0); set('rightFoot', 0.30, -0.10, 0);
+    set('leftUpperLeg', LS * -0.06, 0, LS * 0.10); set('leftLowerLeg', LS * 0.12, 0, 0);
+    set('leftFoot', LS * 0.35, 0.10, 0); set('rightFoot', LS * 0.30, -0.10, 0);
     set('neck', 0, 0.12, 0);
   }
 
@@ -3377,7 +3383,7 @@ if (REF.cbA) {
 }
 
 /* 表现层接手：骨头从 nbone 取，姿势从 state 读。 */
-const PERF_API = createPerf({ nbone, state });
+const PERF_API = createPerf({ nbone, state, getArmSign: () => (vrm?.meta?.metaVersion === '1' ? -1 : 1) });
 const PERF = PERF_API.PERF;
 const perfGesture = PERF_API.gesture;
 const perfOnSay = PERF_API.onSay;
