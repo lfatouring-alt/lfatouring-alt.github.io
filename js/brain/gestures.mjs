@@ -31,10 +31,10 @@ export const GEST_BONES = [
 export const GEST_LIMIT = 1.6;
 
 export const GESTURES = {
-  /* 强调：两只小臂往上抬一点，配合重音。所有手势里最轻的一个，可以高频用。 */
+  /* 强调：两只小臂沿手肘 Y 轴自然往前抬一点，配合重音。所有手势里最轻的一个，可以高频用。 */
   emphasize: { dur: 0.9, at: u => { const e = Math.sin(Math.PI * u); return {
-    leftLowerArm: [0, 0, -0.60 * e], rightLowerArm: [0, 0, 0.60 * e],
-    leftUpperArm: [0, 0, -0.16 * e], rightUpperArm: [0, 0, 0.16 * e],
+    leftUpperArm: [-0.15 * e, 0, 0.14 * e], rightUpperArm: [-0.15 * e, 0, -0.14 * e],
+    leftLowerArm: [0, -0.65 * e, 0], rightLowerArm: [0, 0.65 * e, 0],
     chest: [-0.05 * e, 0, 0] }; } },
 
   /* 指：右臂抬到肩高往前指，脖子跟着偏一点。她说"你看那个"时才用得上。 */
@@ -42,16 +42,17 @@ export const GESTURES = {
     rightUpperArm: [-0.85 * e, 0, 0.30 * e], rightLowerArm: [-0.20 * e, 0, 0.10 * e],
     chest: [0, -0.10 * e, 0], neck: [0, -0.14 * e, 0] }; } },
 
-  /* 摆手：抬起来摇两下。用在"不用了 / 再见"这类。 */
+  /* 摆手：右臂往右侧抬起、沿手肘 Y 轴自然弯曲后在右侧摇两下（不越过中线）。用在"不用了 / 再见"这类。 */
   wave: { dur: 1.5, at: u => {
     const e = Math.sin(Math.PI * u); const w = Math.sin(u * Math.PI * 6) * e;
-    return { rightUpperArm: [-0.55 * e, 0, 0.40 * e],
-             rightLowerArm: [0, 0, 1.05 * e + 0.30 * w], neck: [0, 0.06 * e, 0] }; } },
+    return { rightUpperArm: [-1.15 * e, 0, -1.10 * e + 0.08 * w],
+             rightLowerArm: [0, 1.35 * e + 0.28 * w, 0], neck: [0, 0.06 * e, 0] }; } },
 
-  /* 耸肩：两边肩一起抬，手臂往外翻，脖子略歪。承认不知道时的标准动作。 */
+  /* 耸肩：两边肩一起往上抬（VRM 1.0 左肩 +Z、右肩 -Z），手臂微往外张、手肘轻弯，脖子略歪。 */
   shrug: { dur: 1.0, at: u => { const e = Math.sin(Math.PI * u); return {
-    leftShoulder: [0, 0, -0.20 * e], rightShoulder: [0, 0, 0.20 * e],
-    leftUpperArm: [0, 0, -0.26 * e], rightUpperArm: [0, 0, 0.26 * e],
+    leftShoulder: [0, 0, 0.22 * e], rightShoulder: [0, 0, -0.22 * e],
+    leftUpperArm: [0, 0, 0.26 * e], rightUpperArm: [0, 0, -0.26 * e],
+    leftLowerArm: [0, -0.25 * e, 0], rightLowerArm: [0, 0.25 * e, 0],
     neck: [0.06 * e, 0, 0.12 * e] }; } },
 
   /* 点头：neck 俯仰两次。只动脖子，头还给视线。 */
@@ -69,10 +70,10 @@ export const GESTURES = {
     return { spine: [0, 0, 0.06 * s], chest: [0, 0, -0.05 * s], neck: [0, 0, 0.05 * s],
              leftUpperArm: [0, 0, 0.10 * s], rightUpperArm: [0, 0, -0.10 * s] }; } },
 
-  /* 整理衣服（待机）：两只手抬到领口，一秒半。 */
+  /* 整理衣服（待机）：两只手沿手肘 Y 轴抬到胸前领口两侧，各自留在左右侧不交叉，一秒半。 */
   tidy: { dur: 1.6, at: u => { const e = Math.sin(Math.PI * Math.min(1, u * 1.25)); return {
-    leftUpperArm: [-0.42 * e, 0, -0.62 * e], rightUpperArm: [-0.42 * e, 0, 0.62 * e],
-    leftLowerArm: [-0.55 * e, 0, -0.60 * e], rightLowerArm: [-0.55 * e, 0, 0.60 * e],
+    leftUpperArm: [-0.52 * e, -0.18 * e, 0.16 * e], rightUpperArm: [-0.52 * e, 0.18 * e, -0.16 * e],
+    leftLowerArm: [0, -1.25 * e, 0], rightLowerArm: [0, 1.25 * e, 0],
     neck: [0.10 * e, 0, 0] }; } },
 
   /* 看一眼别处（待机）：脖子转开再回来。不是"看鼠标"，是走神。 */

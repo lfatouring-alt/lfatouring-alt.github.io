@@ -28,22 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261219a';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261220a';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261219a';
-import { createOutsideView } from './outside.mjs?v=20261219a';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261219a';
-import { createStrip } from './ledstrip.mjs?v=20261219a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261220a';
+import { createRomGuard } from './anim/rom.mjs?v=20261220a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261220a';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261220a';
+import { createStrip } from './ledstrip.mjs?v=20261220a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261219a';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261219a';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261219a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261220a';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261220a';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261220a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261219a';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261220a';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1381,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261219a'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261220a'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1672,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261219a';
+  const FRAME_VER = '?v=20261220a';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2619,6 +2620,7 @@ function applyPose(name){
    * 不清的话下一帧会按旧账减一遍，把刚摆好的姿势减坏（腿僵在半空，还查不出来）。
    * 只清账、不动骨头——这一刻骨头就是它该有的样子。 */
   ANIM?.forget();
+  ROM?.forget();
   PHONE_API?.onPose();   // 拿著手機換姿勢：新姿勢擺好後重新拿好
 }
 
@@ -3314,6 +3316,7 @@ const perfGesture = PERF_API.gesture;
 const perfOnSay = PERF_API.onSay;
 const perfOnEmotion = PERF_API.onEmotion;
 const perfTick = PERF_API.tick;
+const ROM = createRomGuard({ THREE, nbone, getArmSign: () => (vrm?.meta?.metaVersion === '1' ? -1 : 1) });
 PHONE_API = createPhone({ THREE, scene, state, holder, getVrm: () => vrm, nbone, solveArm,
   animApplied: () => ANIM?.raw?.applied || null,
   perfApplied: () => PERF_API.PERF.applied,
@@ -3403,6 +3406,7 @@ function tick(){
     /* 呼吸和待机搬去 anim/procedural.mjs 了：它和走路是同一套"每帧叠在姿势上"
      * 的偏移，分在两个文件里写同一根 chest，改一次要改两处，还容易一边把另一边覆盖掉。
      * 这里只剩"头往哪看"——那是感知，不是动作。 */
+    ROM?.undo();   // 2026/12/20 還原上一幀 ROM 夾緊差額，讓 delta 動作層絕不飄移
     if(vrm.humanoid){
       // 躺下时不追鼠标（仰面朝天还转头很怪）
       if(state.phone && state.phoneRaised !== false){
@@ -3446,6 +3450,12 @@ function tick(){
     /* 落脚那一下的下沉加在这里。不加的话，腿在动、人还是像被一根线吊着滑过去。 */
     holder.position.y = state.lift + (animOut?.bob || 0);
     PHONE_API?.tick();     // 拿著手機：右手 IK + 手腕轉向，要在 vrm.update 之前
+    if(state.ikDirty){
+      runIK();
+      holder.updateMatrixWorld(true);
+      state.ikDirty = false;
+    }
+    ROM?.apply();          // 2026/12/20 全關節可動角度（ROM）最終保護，在 vrm.update 之前統一夾緊
 
     const em = vrm.expressionManager;
     if(em){
@@ -3462,12 +3472,6 @@ function tick(){
 
     vrm.update?.(dt);
     window.__hairGuard?.();   // 2026/12/15 e：頭髮彈簧骨炸開時歸位
-
-    if(state.ikDirty){
-      runIK();
-      holder.updateMatrixWorld(true);
-      state.ikDirty = false;
-    }
 
     /* 2026/12/15 zc：鏡頭是牆上那一台，固定不動；位置與方向只有鏡頭按鈕會改（見下面「牆上鏡頭」）。
      * 原本這裡每幀把鏡頭往她的位置拉（state.pos.x*0.26、z*0.10、lookAt x*0.20）和說話時推近 3%（PERF.camK），全部拿掉。

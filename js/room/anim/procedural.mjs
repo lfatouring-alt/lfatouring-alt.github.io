@@ -128,9 +128,10 @@ export function procedural() {
       const brRaw = Math.sin(inst.breath);
       const br = brRaw * (1 - w * 0.75);
       const inhale = Math.max(0, brRaw) * (1 - w * 0.75);
-      put('chest',      br * 0.010, 0, 0);
-      put('upperChest', br * 0.008, 0, 0);
-      put('spine',     -br * 0.005, 0, 0);
+      const hasUpperChest = !!inst.bone('upperChest');
+      put('chest', br * (hasUpperChest ? 0.010 : 0.015), 0, 0);
+      if (hasUpperChest) put('upperChest', br * 0.008, 0, 0);
+      put('spine', -br * 0.005, 0, 0);
       // 吸氣時肩膀微微抬起（左右號誌跟手臂一樣，VRM 1.0 / 0.x 方向相反）
       const shB = standing ? 0.005 : 0.018;          // 站著時吸氣肩膀只抬一點點，看起來才是放鬆的
       put('leftShoulder',  0, 0, -S * inhale * shB);
