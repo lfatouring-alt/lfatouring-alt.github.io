@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221a';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221b';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261221a';
-import { createRomGuard } from './anim/rom.mjs?v=20261221a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261221a';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261221a';
-import { createStrip } from './ledstrip.mjs?v=20261221a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261221b';
+import { createRomGuard } from './anim/rom.mjs?v=20261221b';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261221b';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261221b';
+import { createStrip } from './ledstrip.mjs?v=20261221b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261221a';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221a';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261221b';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221b';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261221a';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261221b';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221a'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221b'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261221a';
+  const FRAME_VER = '?v=20261221b';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -1844,6 +1844,7 @@ const state = {
   /* 她"主动看向某处"（lookAt 端口写的）。null 时头跟鼠标。
    * until 到点自动失效——注意力是有时效的，不能一直盯着一个地方。 */
   look: null,
+  gaze: false,           // 2026/12/21 視線追蹤開關（set_gaze）：預設關，頭擺正；打開才轉頭看向鏡頭
 };
 
 /* ---------------- 动作：注册表 + 现在用的是哪一版 ----------------
@@ -2552,6 +2553,7 @@ function runIK(){
   }
 }
 
+const _gazeHead = new THREE.Vector3(); const GAZE_SIGN = 1;   // 2026/12/21 視線：正規化骨架 +y 轉頭朝角色左邊（+X），第二階段實測確認
 function nbone(b){ return vrm?.humanoid?.getNormalizedBoneNode(b) || null; }
 
 /* 2026/12/14 手指：模型有完整的手指骨（每隻手 15 根）。原本完全沒人動它們，
@@ -3494,17 +3496,22 @@ function tick(){
         if(head){
           /* 她"看向某处"时优先用它（lookAt 端口设的，2.5 秒有效），
            * 否则跟鼠标。覆盖而不是叠加：她自己看的方向和鼠标恰好在那儿是两件事。 */
-          const lk = state.look;
-          const useLook = lk && performance.now() < lk.until;
-          /* 2026/12/14：平板上沒有滑鼠，ptr 一直停在初始值 (-2,-2)，她就一直歪頭看左下角外面，
-           * 看起來很僵。還沒碰過螢幕時改成看向鏡頭附近。 */
-          const src = useLook ? new THREE.Vector2(lk.x, lk.y) : (ptr.x > -1.5 ? ptr : new THREE.Vector2(0, 0.15));
-          const p = new THREE.Vector3(src.x, src.y, 0.5).unproject(cam);
-          const dir = p.sub(cam.position).normalize();
-          const yaw = Math.atan2(dir.x, dir.z) - state.facing;
-          const pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
-          head.rotation.y += (THREE.MathUtils.clamp(-yaw, -.55, .55) - head.rotation.y) * Math.min(1, dt*6);
-          head.rotation.x += (THREE.MathUtils.clamp(pitch, -.30, .30) - head.rotation.x) * Math.min(1, dt*6);
+          /* 2026/12/21 視線追蹤開關（加融 2026/12/20 23:46）：預設關，頭平滑回到正前方。
+           * 打開時從她的頭看向這一頁的鏡頭位置（觀看頁就是他畫面上的鏡頭）。
+           * 舊寫法把螢幕點反投影，得到的是「鏡頭看出去的方向」，跟看向鏡頭剛好相反，
+           * 站著面向鏡頭時被夾到 -0.55，頭一直歪一邊。滑鼠／lookAt 端口不再轉頭。 */
+          let ty = 0, tx = 0;
+          if(state.gaze){
+            head.getWorldPosition(_gazeHead);
+            const dx = cam.position.x - _gazeHead.x, dy = cam.position.y - _gazeHead.y, dz = cam.position.z - _gazeHead.z;
+            let yaw = Math.atan2(dx, dz) - state.facing;
+            yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+            const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+            ty = THREE.MathUtils.clamp(yaw * GAZE_SIGN, -.55, .55);
+            tx = THREE.MathUtils.clamp(-pitch, -.30, .30);
+          }
+          head.rotation.y += (ty - head.rotation.y) * Math.min(1, dt*6);
+          head.rotation.x += (tx - head.rotation.x) * Math.min(1, dt*6);
         }
       }
     }

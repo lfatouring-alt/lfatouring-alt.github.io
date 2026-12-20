@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261221a';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261221b';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261221a';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221a';
+import { createRegistry } from './js/brain/actions.mjs?v=20261221b';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221b';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221a';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221b';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -906,6 +906,20 @@ R.register({
   },
 });
 
+/* 2026/12/21 視線追蹤開關：send-act.mjs set_gaze '{"on":true}' 打開轉頭看向鏡頭、'{"on":false}' 關掉頭擺正。直接切，不走路。 */
+R.register({
+  name: 'set_gaze',
+  description: '打開或關掉視線追蹤：打開時轉頭看向鏡頭，關掉時頭擺正。',
+  intent: '開關視線追蹤',
+  schema: { on: { type: 'bool' } },
+  run: (w, { on }) => {
+    const S = window.__state;
+    if (!S || typeof on !== 'boolean') return { ok: false, reason: 'unsupported', message: 'set_gaze 要給 on: true 或 false' };
+    S.gaze = on;
+    return { ok: true, effect: '視線追蹤' + (on ? '打開了，看向鏡頭' : '關掉了，頭擺正') };
+  },
+});
+
 /* 2026/12/15 e 拿著手機的兩種站姿：phone_up 舉起來看、phone_down 手臂放低垂在身側（手機還在手上、頭不看它）。
  * 沒拿手機時兩個都會先拿起來。直接切，不走路；走路時保持目前的姿勢。send-act.mjs phone_up '{}' / phone_down '{}'；快照 "phone":"held","phoneRaised":false */
 for (const [nm, raised, zh] of [['phone_up', true, '把手機舉起來看'], ['phone_down', false, '手機放低，拿在手上']]) {
@@ -1509,6 +1523,8 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           S.want.copy(S.pos);
           done.push('pose:' + want);
         }
+        /* 2026/12/21 視線追蹤開關：快照有記就照快照，沒記（舊存檔）就關 */
+        if (S) { S.gaze = sn.gaze === true; done.push('gaze:' + (S.gaze ? 'on' : 'off')); }
         /* 2 灯和窗帘：和 restoreRoom 一样直接放（it.on + it.use），不走路 */
         const setInt = (label, on) => {
           const it = (window.__INTS || []).find(i => i.label === label);
@@ -1616,6 +1632,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         body: window.__BODY_MEM_API ? window.__BODY_MEM_API.all() : (window.__BODY_SNAP || undefined),   // 2026/12/17l 身體滑桿記憶
         near: window.__near ? ((window.__near() || {}).label || null) : null,
         expr: S.expr === undefined ? null : S.expr,   // 2026/12/19 永久存檔：表情
+        gaze: !!S.gaze,   // 2026/12/21 視線追蹤開關（預設關）
       };
     }
     window.__fullState = fullState;
@@ -1736,6 +1753,77 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
     /* 探针用：不走服务端，直接验一次注册表能不能调。 */
     window.__ACT = (name, args) => R.call(name, args || {});
   }
+  /* ---- 2026/12/21 觀看頁鏡頭位置同步（加融 2026/12/20 23:46）----
+   * 只送鏡頭位置 {k:'viewer-cam', sid, x, y, z, s, zoom, side, open, at}，不送任何點擊、按鈕、滑鼠內容。
+   * 只有加融的觀看頁送：腦頁面（render=0）和看圖工具（listen=0）不送。
+   * ntfy.sh 不收其他網站網頁發出的訊息（官方文件：一律 403，fetch／sendBeacon／圖片都一樣，實測瀏覽器 POST 失敗），
+   * 所以改走公開 MQTT broker 的 WebSocket（不需要任何帳號或 token，頁面上沒有秘密）。箱子上的 viewer-cam-listener.mjs 收到後寫進 存檔/viewer-cam.json。
+   * 節流：開頁送一次；移動中最多每 3 秒一次；停下 0.8 秒後補送最後位置；位置變化 < 0.05 公尺且變焦幾乎沒變就不送；切到背景或關頁送 open:false。 */
+  (function viewerCamSync() {
+    const Q = new URLSearchParams(location.search);
+    if (Q.get('render') === '0' || Q.get('listen') === '0') return;
+    const URL_MQ = 'wss://broker.emqx.io:8084/mqtt';
+    const TOPIC_MQ = 'liora-room/viewer-cam/7c1e5a9d3b2f4e08a6d1';
+    const sid = Math.random().toString(36).slice(2, 10);
+    let ws = null, ready = false, retry = 0, retryTimer = null;
+    const enc = new TextEncoder();
+    const str = t => { const b = enc.encode(t); return [b.length >> 8, b.length & 255, ...b]; };
+    const rl = n => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+    function connect() {
+      clearTimeout(retryTimer); retryTimer = null;
+      try { ws = new WebSocket(URL_MQ, ['mqtt']); } catch { return schedule(); }
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => {
+        const vh = [...str('MQTT'), 4, 2, 0, 30, ...str('vc-' + sid + '-' + Math.random().toString(36).slice(2, 8))];
+        ws.send(new Uint8Array([0x10, ...rl(vh.length), ...vh]));
+      };
+      ws.onmessage = e => {
+        const b = new Uint8Array(e.data);
+        if ((b[0] >> 4) === 2 && b[3] === 0) { ready = true; retry = 0; if (pending) { const p = pending; pending = null; pub(p); } }
+      };
+      ws.onclose = () => { ready = false; schedule(); };
+      ws.onerror = () => {};
+    }
+    function schedule() { if (retryTimer) return; retry = Math.min(retry + 1, 6); retryTimer = setTimeout(connect, Math.min(60000, 2000 * 2 ** (retry - 1))); }
+    let pending = null;
+    function pub(payload) {
+      if (!ready || !ws || ws.readyState !== 1) { pending = payload; if (!retryTimer && (!ws || ws.readyState > 1)) connect(); return; }
+      const body = [...str(TOPIC_MQ), ...enc.encode(payload)];
+      ws.send(new Uint8Array([0x31, ...rl(body.length), ...body]));   // QoS 0、retain：箱子重連時拿得到最後位置
+    }
+    connect();
+
+    const camNow = () => {
+      const c = window.__camera, MC = window.__camManual;
+      if (!c || !MC || !MC.ready) return null;
+      const x = c.position.x, z = c.position.z;
+      const side = z > 1.6 ? 'front' : (z < -3.0 ? 'back' : (x > 0 ? 'right' : 'left'));
+      return { x: +x.toFixed(3), y: +c.position.y.toFixed(3), z: +z.toFixed(3), s: +(+MC.s).toFixed(3), zoom: +Math.exp(+MC.z).toFixed(3), side };
+    };
+    let last = null, lastSentAt = 0, moving = false, lastMoveAt = 0, closed = false;
+    const changed = c => !last || Math.hypot(c.x - last.x, c.z - last.z) >= 0.05 || Math.abs(c.zoom - last.zoom) >= 0.01;
+    function send(c, open = true) {
+      pub(JSON.stringify({ k: 'viewer-cam', sid, ...c, open, at: Date.now() }));
+      last = c; lastSentAt = Date.now(); window.__VIEWER_CAM_SENT = (window.__VIEWER_CAM_SENT || 0) + 1;
+    }
+    setInterval(() => {
+      if (closed || document.hidden) return;
+      const c = camNow(); if (!c) return;
+      const now = Date.now();
+      if (!last) { send(c); return; }
+      if (changed(c)) {
+        moving = true; lastMoveAt = now;
+        if (now - lastSentAt >= 3000) send(c);
+      } else if (moving && now - lastMoveAt >= 800) { moving = false; send(c); }
+    }, 250);
+    const bye = () => { const c = camNow() || last; if (c) { closed = true; send(c, false); } };
+    addEventListener('pagehide', bye);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') bye();
+      else if (closed) { closed = false; const c = camNow(); if (c) send(c); }
+    });
+  })();
+
   startInbox();
   startActPort();
   READY.mark('inbox', { sse: !!window.__IN_ES, act: !!window.__ACT_ES });
