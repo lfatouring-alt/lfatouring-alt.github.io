@@ -99,3 +99,28 @@ export const SWITCH = { x: DOOR.x + DOOR.w/2 + 0.0465 + 0.06 + 0.06, y: 0.785, w
 export const BEDSIDE = { r: 0.36, t: 0.028, top: 0.45, bevel: 0.003,
   groove: { rc: 0.300, w: 0.020, depth: 0.0045, a0: 27 * Math.PI / 180, a1: 63 * Math.PI / 180 },
   phoneTilt: 15 * Math.PI / 180 };
+
+/* 2026/12/21g 床五點接點（加融示意圖：黑色＝躺床屁股接點，紅色＝坐床邊）。全部從 BED 算出，床移動五點跟著走。
+ * 接觸面一律實際床墊頂面 BED_TOP 0.31（棉被當軟的壓下去）。 */
+export const BED_TOP = 0.31;
+export const BED_LIE_DX = 0.27;          // 左右躺點對齊左右枕頭中線（枕頭在 BED.x ± 0.27）
+const BED_SIT_DZ = 0.45;                 // 左右坐點在床下半段（z ≈ -1.366，離床頭扇形檯面 z ≤ -2.39 很遠）
+const BED_SIT_INSET = 0.12;              // 坐點屁股（髖）從床緣往內縮，量過露露坐姿大腿／膝後定
+const BED_SIDE_STAND_L = -2.14;          // 左走道：可走範圍左界 -2.17 與床阻擋（含 0.17 身體半徑）左界 -2.115 之間
+export const BED_POINTS = {
+  lie: {
+    center: { x: BED.x,           z: BED.z + 1.357/2 },
+    left:   { x: BED.x - BED_LIE_DX, z: BED.z + 1.357/2 },
+    right:  { x: BED.x + BED_LIE_DX, z: BED.z + 1.357/2 },
+  },
+  sit: {
+    left:  { x: BED.x - BED.w/2 + BED_SIT_INSET, z: BED.z + BED_SIT_DZ, facing: -Math.PI/2 },
+    right: { x: BED.x + BED.w/2 - BED_SIT_INSET, z: BED.z + BED_SIT_DZ, facing:  Math.PI/2 },
+    foot:  { x: BED.x, z: BED.z + BED.l/2 - BED_SIT_INSET, facing: 0 },
+  },
+  stand: {
+    left:  { x: BED_SIDE_STAND_L, z: BED.z + BED_SIT_DZ },
+    right: { x: BED.x + BED.w/2 + 0.34, z: BED.z + BED_SIT_DZ },
+    foot:  { x: BED.x, z: BED.z + BED.l/2 + 0.34 },
+  },
+};

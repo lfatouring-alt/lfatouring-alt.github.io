@@ -26,6 +26,14 @@ export function attachRoom(win, { registry } = {}) {
   if (!R) throw new Error('attachRoom 需要一个 registry（createRegistry()）');
   if (!state || !FURN || !INTS) throw new Error('房间没准备好：缺少 __state / __FURN / __INTS');
 
+  function bedPose(name, slot) {
+    state.pending = null; state.walking = false;
+    applyPose(name, slot !== undefined ? { slot } : {});
+    win.__poke?.();
+    const zh = { left: '左邊', right: '右邊', foot: '床尾', center: '中間' };
+    return { ok: true, effect: (name === 'lie' ? '躺到床上' : '坐在床邊') + (state.bedSlot ? '（' + (zh[state.bedSlot] || state.bedSlot) + '）' : '') };
+  }
+
   /* ---- 屋子自己的账：实体、位置、可达性，都不外传 ---- */
   function entities() {
     const out = [], counters = {};
@@ -182,7 +190,7 @@ export function attachRoom(win, { registry } = {}) {
     else if (cx !== x || cz !== z) notes.push('原本的點在可走範圍外，改到邊界');
     const adj = NAV.adjust(cx, cz);
     if (adj.moved) notes.push('原本的點在' + adj.hit + '裡面，改站到' + adj.hit + '旁邊');
-    if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie') { applyPose('stand'); notes.push('先站起來'); }
+    if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie' || state.poseName === 'sit_bed') { applyPose('stand'); notes.push('先站起來'); }
     const from = [state.pos.x, state.pos.z];
     const dist = Math.hypot(adj.x - state.pos.x, adj.z - state.pos.z);
     if (dist >= 0.015) {
@@ -415,6 +423,22 @@ export function attachRoom(win, { registry } = {}) {
         try { P.showApp && P.showApp(S.appTexture(), 12000); } catch {}
         return { ok: true, effect: '用手機 App 調好燈條：' + S.text() };
       },
+    },
+    {
+      /* 2026/12/21g 床五點接點：lie {"slot":"left|right"}（不給＝中線，原本行為）；sit_bed {"slot":"left|right|foot"}（不給＝床尾）。
+       * 已經在床上（躺或坐床邊）就直接換，不先下床；站著就直接放到接點上（跟 idle_pose 躺下一樣）。 */
+      name: 'lie',
+      description: '躺到床上，可選左邊或右邊（slot: left / right；不給就躺中間）',
+      intent: '躺下',
+      schema: { slot: { type: 'enum', values: ['left', 'right', 'center'], required: false } },
+      run: (w, args = {}) => bedPose('lie', args.slot),
+    },
+    {
+      name: 'sit_bed',
+      description: '坐在床邊，可選左邊、右邊或床尾（slot: left / right / foot；不給就坐床尾）',
+      intent: '坐床邊',
+      schema: { slot: { type: 'enum', values: ['left', 'right', 'foot'], required: false } },
+      run: (w, args = {}) => bedPose('sit_bed', args.slot),
     },
     {
       name: 'stand_up',

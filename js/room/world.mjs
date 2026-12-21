@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221f';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261221g';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261221f';
-import { createRomGuard } from './anim/rom.mjs?v=20261221f';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261221f';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261221f';
-import { createStrip } from './ledstrip.mjs?v=20261221f';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261221g';
+import { createRomGuard } from './anim/rom.mjs?v=20261221g';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261221g';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261221g';
+import { createStrip } from './ledstrip.mjs?v=20261221g';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261221f';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221f';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221f';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261221g';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221g';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221g';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261221f';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261221g';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221f'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221g'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261221f';
+  const FRAME_VER = '?v=20261221g';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -1833,6 +1833,7 @@ const state = {
   facing: 0, faceWant: 0,
   lift: 0, tiltX: 0,
   poseName: 'stand',
+  bedSlot: null,         // 2026/12/21g 床上接點：lie 時 center/left/right，sit_bed 時 left/right/foot
   blink: 0, nextBlink: 2, expr: null,
   mouth: 0, mouthWant: 0,
   props: [], propsOff: false,
@@ -2656,6 +2657,7 @@ const legSign = () => (vrm?.meta?.metaVersion === '1' ? 1 : -1);
 const _pvL = new THREE.Vector3(), _pvA = new THREE.Vector3(), _pvR = new THREE.Vector3();
 const _pvE = new THREE.Euler(0, 0, 0, 'YXZ');
 function applyLieHipPivot(){
+  if(state.poseName === 'sit_bed') return;   // 2026/12/21g 坐床邊不套躺姿屁股支點
   if(!(state.poseName === 'lie' || Math.abs(state.tiltX) > 0.01)) return;
   const hips = vrm?.humanoid?.getRawBoneNode('hips');
   if(!hips) return;
@@ -2672,6 +2674,7 @@ function applyLieHipPivot(){
  * 躺下是 holder 繞 X 轉 -90°，局部 -Z（背後）變成朝下，所以世界高度 = holder.y + 局部 z。
  * 量不到時退回舊算法。 */
 const BED_TOP = 0.235 + 0.15/2;   // 實際床墊頂面 0.31（world 床墊 rbox 中心 0.235、厚 0.15）
+void BED_TOP_SPEC;
 const _lieV = new THREE.Vector3(), _lieInv = new THREE.Matrix4();
 function lieBackMinZ(){
   if(!vrm?.scene) return null;
@@ -2703,14 +2706,54 @@ function lieLift(){
   return z == null ? BED.surf + 0.115 * (body().hipsY / B.hipsY) : BED_TOP - z;
 }
 
-function applyPose(name){
+/* 2026/12/21g 坐床邊：在 holder 局部座標量屁股／大腿底面（身體中段、髖附近，不含小腿、腳、手、頭髮）最低點。
+ * 坐著 holder 沒有傾斜，局部 y 就是相對腳底參考面的高度。 */
+function sitBedUnderMinY(){
+  if(!vrm?.scene) return null;
+  const hips = vrm.humanoid?.getRawBoneNode('hips');
+  vrm.scene.updateMatrixWorld(true);
+  holder.updateMatrixWorld(true);
+  _lieInv.copy(holder.matrixWorld).invert();
+  let hz = 0, hy = 0.7;
+  if(hips){ hips.getWorldPosition(_lieV).applyMatrix4(_lieInv); hz = _lieV.z; hy = _lieV.y; }
+  let minY = Infinity;
+  vrm.scene.traverse(o => {
+    if(!o.isMesh || !o.geometry?.attributes?.position) return;
+    for(let q = o; q && q !== holder; q = q.parent) if(!q.visible) return;
+    if(/hair|face|eye|phone|smart/i.test(o.name || '')) return;
+    const pos = o.geometry.attributes.position;
+    for(let i = 0; i < pos.count; i++){
+      _lieV.fromBufferAttribute(pos, i);
+      if(o.isSkinnedMesh) o.applyBoneTransform(i, _lieV);
+      _lieV.applyMatrix4(o.matrixWorld).applyMatrix4(_lieInv);
+      if(_lieV.z < hz - 0.10 || _lieV.z > hz + 0.16) continue;   // 屁股到大腿中段
+      if(Math.abs(_lieV.x) > 0.18) continue;                      // 身體中段，不含手
+      if(_lieV.y > hy + 0.05) continue;
+      if(_lieV.y < minY) minY = _lieV.y;
+    }
+  });
+  return isFinite(minY) ? minY : null;
+}
+
+/* 2026/12/21g 床上接點：pose 是 lie 或 sit_bed；slot 沒給時躺＝中線（原本行為）、坐＝床尾。 */
+const onBedPose = p => p === 'lie' || p === 'sit_bed';
+function bedStandFor(pose, slot){
+  const k = pose === 'lie' ? (slot === 'left' || slot === 'right' ? slot : 'foot') : (BED_POINTS.stand[slot] ? slot : 'foot');
+  return BED_POINTS.stand[k];
+}
+
+function applyPose(name, opts = {}){
   const h = vrm?.humanoid;
   if(!h) return;
   const prev = state.poseName;
+  const prevSlot = state.bedSlot;
   // 站起来时先挪出家具，不然她会站在床垫上/椅子上下不来
-  if(name === 'stand' && prev === 'lie') state.pos.set(BED.x, 0, BED.z + BED.l/2 + 0.34);
+  // 2026/12/21g 從床上（躺／坐床邊）站起來：站到那個接點對應的床邊站位
+  if(name === 'stand' && onBedPose(prev)){ const sp = bedStandFor(prev, prevSlot); state.pos.set(sp.x, 0, sp.z); }
+  if(name === 'stand' && prev === 'lie' && !prevSlot) state.pos.set(BED.x, 0, BED.z + BED.l/2 + 0.34);
   if(name === 'stand' && (prev === 'sit' || prev === 'desk')) state.pos.set(CHAIR.x + 0.30, 0, CHAIR.z);
   state.poseName = name;
+  if(!onBedPose(name)) state.bedSlot = null;
   // 先复位所有会动的骨头
   // 2026/12/14：加上骨盆、腳趾和全部手指，待機動作會動到它們，換姿勢時一起歸零
   ['hips','spine','chest','upperChest','neck','head',
@@ -2788,13 +2831,43 @@ function applyPose(name){
     else state.tail.rotation.set(0, 0, 0);
   }
 
+  if(name === 'sit_bed'){
+    // 2026/12/21g 坐床邊：坐在左／右／床尾接點，面向床外，屁股大腿底面貼床墊頂面 0.31
+    const slot = ['left','right','foot'].includes(opts.slot) ? opts.slot : 'foot';
+    const P = BED_POINTS.sit[slot];
+    state.bedSlot = slot;
+    state.pos.set(P.x, 0, P.z);
+    state.facing = state.faceWant = P.facing;
+    const LS2 = LS;
+    // 大腿接近水平、膝略低（讓腳從 0.31 高的床墊踩到地板），小腿往前斜、腳掌平放
+    const TH = 1.70, KN = 1.70, FT = 0.00;
+    for(const sd of ['left','right']){
+      set(sd+'UpperLeg', LS2 * -TH, 0, 0);
+      set(sd+'LowerLeg', LS2 * KN, 0, 0);
+      set(sd+'Foot', LS2 * FT, 0, 0);
+    }
+    state.lift = 0;
+    vrm.update?.(0);   // 正規化腿骨剛轉好，先同步到原始骨架再量底面
+    const u = sitBedUnderMinY();
+    state.lift = u == null ? BED_TOP - 0.33 : BED_TOP - u;
+  }
+
   if(name === 'lie'){
     // 躺下时脚底在 pos.z、头顶在 pos.z-B.h，所以把她整个人沿 z 居中到床心
-    state.pos.set(BED.x, 0, BED.z + CANON.h/2);
+    // 2026/12/21g 左／右躺點：opts.slot 指定；從坐床邊直接躺下沒指定時，左／右坐點對應同側躺點，床尾坐點回中線
+    let slot = opts.slot;
+    if(slot === undefined && prev === 'sit_bed') slot = (prevSlot === 'left' || prevSlot === 'right') ? prevSlot : 'center';
+    if(slot === undefined && prev === 'lie') slot = prevSlot;
+    if(!['left','right'].includes(slot)) slot = 'center';
+    state.bedSlot = slot;
+    const LP = BED_POINTS.lie[slot];
+    state.pos.set(LP.x, 0, BED.z + CANON.h/2);
+    if(prev === 'sit_bed') { state.facing = state.faceWant = 0; }
     // 躺下：整体绕 X 转 -90°，头朝 -z（床头那头）
     state.tiltX = -Math.PI/2;
     // 2026/12/21f 加融「讓人貼在床上不要浮空」：原本用舊模型髋骨比例算死高度，人浮在床墊上約 10 公分。
     // 改成量這個角色躺姿時背部／臀部（含穿著的衣服）最後面的表面，讓它剛好貼在實際床墊頂面 0.31。
+    vrm.update?.(0);   // 2026/12/21g 從坐床邊直接躺下時，先把正規化骨頭同步到原始骨架再量背（不然量到上一個姿勢）
     state.lift = lieLift();
     if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.z  =  LS * 0.10;
     if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.z = -LS * 0.10;
@@ -3550,7 +3623,7 @@ function tick(){
   if(vrm){
     // 走位
     if (Math.abs(state.pos.z - FW.z) > 0.10) lastSideZ = state.pos.z;   // 2026/12/15 y
-    for(let _rem = realDt, _n = 0; _rem > 1e-6 && _n < 40 && state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie'; _n++){
+    for(let _rem = realDt, _n = 0; _rem > 1e-6 && _n < 40 && state.walking && state.poseName !== 'sit' && state.poseName !== 'desk' && state.poseName !== 'lie' && state.poseName !== 'sit_bed'; _n++){
       const sdt = Math.min(_rem, .05); _rem -= sdt;   // 2026/12/15 zh 分段
       routeDoor();   // 2026/12/15 w
       /* 2026/12/15 y：要穿過門口、但那片只開一半：先把她這邊那片推到全開，推好之前站在門前等 */
