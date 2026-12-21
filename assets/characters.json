@@ -53,7 +53,7 @@
           "id": "milkylulu-vrm",
           "kind": "vrm",
           "label": "3D",
-          "src": "assets/vrm/MilkyLulu_MixPink_ps_v1_0.vrm",
+          "src": "assets/vrm/MilkyLulu_MixPink_ps_LowRiseMiniSkirt.vrm",
           "use": [
             "room"
           ],
