@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261221h';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261221i';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -233,8 +233,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261221h';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221h';
+import { createRegistry } from './js/brain/actions.mjs?v=20261221i';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261221i';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -251,7 +251,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221h';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261221i';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1533,6 +1533,17 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         for (let i = 0; i < 100 && !(window.__ANIM && window.__ANIM()); i++) await new Promise(r => setTimeout(r, 100));
         const S = window.__state;
         const sleep = ms => new Promise(r => setTimeout(r, ms));
+        /* 2026/12/21i 先恢復分層與身材（避免 pose 算貼床／坐床邊高度時量到還沒藏掉的裙擺或外套） */
+        if (sn.layers && typeof sn.layers === 'object') {   // 2026/12/17k 分層記憶：{角色: {部件: true|false}}，換人或重載後照記住的
+          window.__LAYER_SNAP = sn.layers;
+          if (window.__LAYERS_MEM) window.__LAYERS_MEM.put(sn.layers);
+          done.push('layers:' + JSON.stringify(sn.layers));
+        }
+        if (sn.body && typeof sn.body === 'object') {   // 2026/12/17l 身體滑桿記憶：{角色: {鍵: 值}}（只放跟原本預設不同的），換人或重載後照記住的
+          window.__BODY_SNAP = sn.body;
+          if (window.__BODY_MEM_API) window.__BODY_MEM_API.put(sn.body);
+          done.push('body:' + JSON.stringify(sn.body));
+        }
         /* 1 姿势：先摆姿势（躺 = 直接放到床中央、头朝床头），再定朝向 */
         const want = ['stand', 'sit', 'lie', 'desk', 'sit_bed'].includes(sn.pose) ? sn.pose : null;
         if (want) {
@@ -1593,16 +1604,6 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         if (sn.clothes && typeof sn.clothes === 'object' && window.__CLOTHES) {   // 2026/12/15 衣服：{top, bow, bottom, stockings, shoes} 各 true|false，沒寫的不動（bow、stockings 只有制服有）
           for (const k of ['top', 'bow', 'bottom', 'stockings', 'shoes']) if (typeof sn.clothes[k] === 'boolean') window.__CLOTHES.set(k, sn.clothes[k]);
           done.push('clothes:' + JSON.stringify(window.__CLOTHES.state()));
-        }
-        if (sn.layers && typeof sn.layers === 'object') {   // 2026/12/17k 分層記憶：{角色: {部件: true|false}}，換人或重載後照記住的
-          window.__LAYER_SNAP = sn.layers;
-          if (window.__LAYERS_MEM) window.__LAYERS_MEM.put(sn.layers);
-          done.push('layers:' + JSON.stringify(sn.layers));
-        }
-        if (sn.body && typeof sn.body === 'object') {   // 2026/12/17l 身體滑桿記憶：{角色: {鍵: 值}}（只放跟原本預設不同的），換人或重載後照記住的
-          window.__BODY_SNAP = sn.body;
-          if (window.__BODY_MEM_API) window.__BODY_MEM_API.put(sn.body);
-          done.push('body:' + JSON.stringify(sn.body));
         }
         /* 2026/12/19 永久存檔：窗外光永遠照台灣時間，存檔裡就算有 daylight 也不套用（原本會套到下一個時間點） */
         if (sn.expr !== undefined) {   // 2026/12/19 永久存檔：表情（set_emotion）也存、也恢復；null = 沒有表情
