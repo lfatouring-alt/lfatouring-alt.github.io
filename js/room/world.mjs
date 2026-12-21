@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221e';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261221f';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261221e';
-import { createRomGuard } from './anim/rom.mjs?v=20261221e';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261221e';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261221e';
-import { createStrip } from './ledstrip.mjs?v=20261221e';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261221f';
+import { createRomGuard } from './anim/rom.mjs?v=20261221f';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261221f';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261221f';
+import { createStrip } from './ledstrip.mjs?v=20261221f';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261221e';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221e';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221e';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261221f';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261221f';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261221f';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261221e';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261221f';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221e'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261221f'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261221e';
+  const FRAME_VER = '?v=20261221f';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2650,6 +2650,59 @@ function relaxHands(armSign, curl){
  * （+X 在 1.0 把膝蓋往後帶、在 0.x 往前帶；+Z 在 1.0 把左膝往外、在 0.x 往內）。手臂的 armSign 不管腿，所以腿另外用 legSign。 */
 const legSign = () => (vrm?.meta?.metaVersion === '1' ? 1 : -1);
 
+/* 2026/12/21f 加融「讓支點在屁股」：原本躺著轉身是繞腳底（holder 原點）轉，屁股和頭會甩一大圈。
+ * 躺姿時把 holder 的水平位置補回去，讓屁股（hips）的世界 (x, z) 不管 facing 多少都停在
+ * facing = 0 時的位置。state.pos 仍是原本的腳底參考點，存檔、起身、走路都照舊。站、走、坐不動。 */
+const _pvL = new THREE.Vector3(), _pvA = new THREE.Vector3(), _pvR = new THREE.Vector3();
+const _pvE = new THREE.Euler(0, 0, 0, 'YXZ');
+function applyLieHipPivot(){
+  if(!(state.poseName === 'lie' || Math.abs(state.tiltX) > 0.01)) return;
+  const hips = vrm?.humanoid?.getRawBoneNode('hips');
+  if(!hips) return;
+  holder.updateMatrixWorld(true);
+  hips.getWorldPosition(_pvL);
+  holder.worldToLocal(_pvL);
+  _pvA.copy(_pvL).applyEuler(_pvE.set(state.tiltX, 0, 0));
+  _pvR.copy(_pvL).applyEuler(_pvE.set(state.tiltX, state.facing, 0));
+  holder.position.x = state.pos.x + _pvA.x - _pvR.x;
+  holder.position.z = state.pos.z + _pvA.z - _pvR.z;
+}
+
+/* 2026/12/21f 躺床貼床：在 holder 局部座標量身體（不含頭髮、臉）背部／臀部一帶最後面的點。
+ * 躺下是 holder 繞 X 轉 -90°，局部 -Z（背後）變成朝下，所以世界高度 = holder.y + 局部 z。
+ * 量不到時退回舊算法。 */
+const BED_TOP = 0.235 + 0.15/2;   // 實際床墊頂面 0.31（world 床墊 rbox 中心 0.235、厚 0.15）
+const _lieV = new THREE.Vector3(), _lieInv = new THREE.Matrix4();
+function lieBackMinZ(){
+  if(!vrm?.scene) return null;
+  const hips = vrm.humanoid?.getRawBoneNode('hips');
+  vrm.scene.updateMatrixWorld(true);
+  holder.updateMatrixWorld(true);
+  _lieInv.copy(holder.matrixWorld).invert();
+  let hy = 0.5;
+  if(hips){ hips.getWorldPosition(_lieV).applyMatrix4(_lieInv); hy = _lieV.y; }
+  let minZ = Infinity;
+  vrm.scene.traverse(o => {
+    if(!o.isMesh || !o.geometry?.attributes?.position) return;
+    for(let q = o; q && q !== holder; q = q.parent) if(!q.visible) return;
+    if(/hair|face|eye/i.test(o.name || '')) return;
+    const pos = o.geometry.attributes.position;
+    for(let i = 0; i < pos.count; i++){
+      _lieV.fromBufferAttribute(pos, i);
+      if(o.isSkinnedMesh) o.applyBoneTransform(i, _lieV);
+      _lieV.applyMatrix4(o.matrixWorld).applyMatrix4(_lieInv);
+      if(_lieV.y < hy - 0.25 || _lieV.y > hy + 0.40) continue;   // 臀部到上背這一段
+      if(Math.abs(_lieV.x) > 0.20) continue;                      // 身體中段，不含手臂外側
+      if(_lieV.z < minZ) minZ = _lieV.z;
+    }
+  });
+  return isFinite(minZ) ? minZ : null;
+}
+function lieLift(){
+  const z = lieBackMinZ();
+  return z == null ? BED.surf + 0.115 * (body().hipsY / B.hipsY) : BED_TOP - z;
+}
+
 function applyPose(name){
   const h = vrm?.humanoid;
   if(!h) return;
@@ -2740,8 +2793,9 @@ function applyPose(name){
     state.pos.set(BED.x, 0, BED.z + CANON.h/2);
     // 躺下：整体绕 X 转 -90°，头朝 -z（床头那头）
     state.tiltX = -Math.PI/2;
-    // 髋骨离床面 0.115（参考模型实测）。按髋高比例缩放，换人也贴得住
-    state.lift = BED.surf + 0.115 * (body().hipsY / B.hipsY);
+    // 2026/12/21f 加融「讓人貼在床上不要浮空」：原本用舊模型髋骨比例算死高度，人浮在床墊上約 10 公分。
+    // 改成量這個角色躺姿時背部／臀部（含穿著的衣服）最後面的表面，讓它剛好貼在實際床墊頂面 0.31。
+    state.lift = lieLift();
     if(nbone('leftUpperLeg'))  nbone('leftUpperLeg').rotation.z  =  LS * 0.10;
     if(nbone('rightUpperLeg')) nbone('rightUpperLeg').rotation.z = -LS * 0.10;
     // 2026/12/14 躺著放鬆：手臂貼著身體側邊、手肘微彎；一邊膝蓋微彎；腳尖自然往外倒；頭微微側
@@ -3538,6 +3592,7 @@ function tick(){
     herShadow.position.set(state.pos.x, 0.010, state.pos.z);
     herShadow.visible = state.poseName !== 'lie';
     holder.rotation.set(state.tiltX, state.facing, 0);
+    applyLieHipPivot();
 
     /* 呼吸和待机搬去 anim/procedural.mjs 了：它和走路是同一套"每帧叠在姿势上"
      * 的偏移，分在两个文件里写同一根 chest，改一次要改两处，还容易一边把另一边覆盖掉。
