@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261226b';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227a';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261226b';
-import { createRomGuard } from './anim/rom.mjs?v=20261226b';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261226b';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261226b';
-import { createStrip } from './ledstrip.mjs?v=20261226b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261227a';
+import { createRomGuard } from './anim/rom.mjs?v=20261227a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261227a';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261227a';
+import { createStrip } from './ledstrip.mjs?v=20261227a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261226b';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261226b';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261226b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261227a';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227a';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261226b';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261227a';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261226b'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227a'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1515,7 +1515,9 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
  * 實物 Ø60.7 cm × 高 10.3 cm（CEIL）：外圈淺橡木色木框（有厚度的 bezel，木紋沿圓周）、中間大片霧白壓克力罩、罩面微微外凸；
  * 開燈時罩面均勻發光、靠邊緣漸暗（emissive 貼圖），關燈是啞光米白。燈號不變：還是 lamp:1（'顶灯'），REF.pendant* 這幾個名字沿用，
  * 點光源移到罩面下方 3 公分。旁邊門框外的牆上多一個 GLATIMA 螢光開關（古銅），跟頂燈同一個 group，點開關＝點頂燈。 */
-const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.49 m，地面照度 ∝ 1/距離²，所以 1.9 → 2.85 才維持原本的亮度   // 開燈時點光源強度（吸頂比原本吊燈離地面遠 0.3 公尺，所以比原本的 1.5 大一點）
+/* 2026/12/26 加融「房間中間的主燈 照度跟廣度 我想要更亮」方案1：主燈集中設定。intensity 2.85→4.3、distance 5.5→9、decay 2 不變、罩面發光 1.25→1.6、木框發光 0.22→0.28 */
+const MAIN_LAMP = { intensity: 4.3, distance: 9, decay: 2, diffuserGlow: 1.6, frameGlow: 0.28 };
+const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.49 m，地面照度 ∝ 1/距離²，所以 1.9 → 2.85 才維持原本的亮度   // 開燈時點光源強度（吸頂比原本吊燈離地面遠 0.3 公尺，所以比原本的 1.5 大一點）
 {
   const pg = new THREE.Group();
   const CX = 0, CZ = ZC0, CY = ROOM.h;   // 2026/12/16：吸頂燈不動（用延伸前的中心）               // 吸頂燈中心：房間正中央的天花板
@@ -1548,7 +1550,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   woodTex.colorSpace = THREE.SRGBColorSpace;
   const woodM = new THREE.MeshPhysicalMaterial({ map: woodTex, bumpMap: woodTex, bumpScale: 0.35, roughness: 0.46, metalness: 0,
     clearcoat: 0.35, clearcoatRoughness: 0.4, side: THREE.DoubleSide,
-    emissive: 0xffd9a0, emissiveMap: woodTex, emissiveIntensity: 0.22 });   // 開燈時木框吃到罩面的漫射光（點光源在木框底面下方，打不到木框側面，這是補上去的）
+    emissive: 0xffd9a0, emissiveMap: woodTex, emissiveIntensity: MAIN_LAMP.frameGlow });   // 開燈時木框吃到罩面的漫射光（點光源在木框底面下方，打不到木框側面，這是補上去的）
   const lathe = (pts, mat, seg) => {
     const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 96), mat);
     m.position.set(CX, CY, CZ); m.scale.setScalar(LAMP_S); m.castShadow = false; pg.add(m); return m;
@@ -1567,9 +1569,9 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
   gradTex.wrapS = gradTex.wrapT = THREE.ClampToEdgeWrapping;
-  const difM = new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.62, metalness: 0, emissive: 0xffecd2, emissiveMap: gradTex, emissiveIntensity: 1.25, side: THREE.DoubleSide });
+  const difM = new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.62, metalness: 0, emissive: 0xffecd2, emissiveMap: gradTex, emissiveIntensity: MAIN_LAMP.diffuserGlow, side: THREE.DoubleSide });
   const dif = lathe(cap, difM);
-  const pl = new THREE.PointLight(0xffd6a8, PEND_I, 5.5, 2);
+  const pl = new THREE.PointLight(0xffd6a8, PEND_I, MAIN_LAMP.distance, MAIN_LAMP.decay);
   pl.position.set(CX, CY - T * LAMP_S - 0.03, CZ); pg.add(pl);
 
   /* ---- 牆上開關：2026/12/15 zg 換成國際牌星光造型（WTDFP5152K＋WTDF6101W）：淡紫電鍍髮絲紋面板、香檳金左右蹺蹺板按鍵 ---- */
@@ -1578,8 +1580,8 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
   starC.group.position.set(SW.x, SW.y, swz); pg.add(starC.group);
   REF.ceilUpdate = (e) => {                                   // e：0（全滅）到 1（全亮）
     e = Math.min(1, e);   // 2026/12/16 h：white ×1.35 時 e 會到 1.35，開關夜光／光帶照 1 算，只有罩面發光變亮
-    difM.emissiveIntensity = 1.25 * e * (REF.lampK || 1);
-    woodM.emissiveIntensity = 0.22 * e * (REF.lampK || 1);
+    difM.emissiveIntensity = MAIN_LAMP.diffuserGlow * e * (REF.lampK || 1);
+    woodM.emissiveIntensity = MAIN_LAMP.frameGlow * e * (REF.lampK || 1);
     const dark = 1 - 0.7 * DAY.k;                             // 白天房間亮，夜光幾乎看不見；天黑才明顯
     starC.update(e > 0.5, (1 - e) * dark, 0.10 + 0.80 * DAY.k + 0.25 * e, 0.25);   // 2026/12/16：夜裡金屬反射 0.40 → 0.10，按鍵不再整片亮得像在發光   // 蹺蹺板翹向、橘色光帶、金屬反射亮度
   };
@@ -1673,7 +1675,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261226b';
+  const FRAME_VER = '?v=20261227a';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
