@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227a';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227b';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261227a';
-import { createRomGuard } from './anim/rom.mjs?v=20261227a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261227a';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261227a';
-import { createStrip } from './ledstrip.mjs?v=20261227a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261227b';
+import { createRomGuard } from './anim/rom.mjs?v=20261227b';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261227b';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261227b';
+import { createStrip } from './ledstrip.mjs?v=20261227b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261227a';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227a';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261227b';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227b';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261227a';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261227b';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227a'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227b'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1675,7 +1675,7 @@ const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261227a';
+  const FRAME_VER = '?v=20261227b';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3805,30 +3805,34 @@ tick();
   const held = { up: false, down: false, left: false, right: false, in: false, out: false, lookUp: false, lookDown: false, lookLeft: false, lookRight: false };
   let MARGIN = 1.75;                           // 軌道離牆面的距離（公尺）＝ 舊預設鏡頭線離前緣的距離（init 時用 FIT 算）
   const R_CORNER = 0.28;                       // 四個角倒圓半徑（2026/12/15 ze：加融要四邊走直線、只有角落稍微倒圓，原 0.9）
-  const TAP = { s: 0.40, z: 0.18 };            // 點一下：橫移 0.4 公尺／變焦 18%
-  const SPEED = { s: 1.60, z: 0.90 };          // 按住：橫移 1.6 公尺／秒、變焦每秒 e^0.9 倍
   const HOLD_MS = 220;                         // 超過這麼久才算「按住」，之前放開算點一下
   const TGT = new THREE.Vector3(CAM_HOME.t[0], CAM_HOME.t[1], CAM_HOME.t[2] + (ZC - ZC0));   // 2026/12/16：水平瞄準點跟房間中心一起往前（預設前面那邊的視線幾乎一樣）   // 看向房間中心（預設鏡頭的瞄點）
   const XW = ROOM.w / 2, ZBW = Z_FRONT - ROOM.d;
   const TMIN = Math.tan(6 * Math.PI / 180), TCAP = Math.tan(46 * Math.PI / 180);   // 水平視角：最窄 12°、最廣 92°
   const aspect = () => innerWidth / innerHeight;
-  /* 2026/12/26：鏡頭朝向、垂直軌道與轉向集中設定（後續調整控制系統可直接改這裡，保留 'center' 可切回舊朝向）
+  /* 2026/12/26–27：鏡頭朝向、垂直軌道、轉向與速度集中設定（後續調整控制系統可直接改這裡，保留 'center' 可切回舊朝向）
    * lookMode: 'railNormal' | 'center'；pitchDeg: 基準俯角（度，0＝水平，正俯負仰）
+   * railTap / railSpeed: 藍軌左右點按（公尺）／長按速度（公尺/秒）
    * height: 預設高度（公尺）；heightMin/heightMax: 垂直紅軌範圍（地板 y=0、天花板底面 2.54／頂面 2.60，上下各超出約 0.20m）
-   * heightSpeed: 長按上下速度（公尺/秒）；heightTap: 點按上下距離（公尺）
-   * yawMaxDeg/pitchMaxDeg: 相對軌道法線/基準俯角的最大轉角（度，±90°）；rotSpeedDegPerSec/rotTapDeg: 長按轉速/點按轉角（度） */
+   * heightTap / heightSpeed: 紅軌上下點按（公尺）／長按速度（公尺/秒）
+   * yawMaxDeg/pitchMaxDeg: 相對軌道法線/基準俯角的最大轉角（度，±90°）；rotTapDeg/rotSpeedDegPerSec: 十字點按轉角（度）／長按轉速（度/秒）
+   * zoomTap / zoomRatePerSec: 變焦點按對數步長（0.09 ≈ e^0.09）／長按對數速率（每秒 e^0.45 倍） */
   const CAM_CFG = {
     lookMode: 'railNormal',
     pitchDeg: 0,
+    railTap: 0.20,
+    railSpeed: 0.80,
     height: 1.34,
     heightMin: -0.20,
     heightMax: 2.74,
-    heightSpeed: 1.00,
-    heightTap: 0.20,
+    heightTap: 0.10,
+    heightSpeed: 0.50,
     yawMaxDeg: 90,
     pitchMaxDeg: 90,
-    rotSpeedDegPerSec: 60,
-    rotTapDeg: 10,
+    rotTapDeg: 5,
+    rotSpeedDegPerSec: 30,
+    zoomTap: 0.09,
+    zoomRatePerSec: 0.45,
   };
   const MC = { on: true, ready: false, s: 0, ts: 0, h: CAM_CFG.height, th: CAM_CFG.height, yaw: 0, tyaw: 0, pitch: 0, tpitch: 0, z: 0, tz: 0, zoomed: false };
   let RAIL = null, FIT0 = 1, CAM_Y = CAM_CFG.height, PITCH = 0.2;
@@ -3956,8 +3960,8 @@ tick();
     if (!held[kind]) return;
     held[kind] = false;
     if (!MC['_' + kind + 'moved']) {
-      if (kind === 'right') MC.ts += TAP.s; if (kind === 'left') MC.ts -= TAP.s;
-      if (kind === 'in') { MC.tz -= TAP.z; MC.zoomed = true; } if (kind === 'out') { MC.tz += TAP.z; MC.zoomed = true; }
+      if (kind === 'right') MC.ts += CAM_CFG.railTap; if (kind === 'left') MC.ts -= CAM_CFG.railTap;
+      if (kind === 'in') { MC.tz -= CAM_CFG.zoomTap; MC.zoomed = true; } if (kind === 'out') { MC.tz += CAM_CFG.zoomTap; MC.zoomed = true; }
       if (kind === 'up') MC.th = THREE.MathUtils.clamp(MC.th + CAM_CFG.heightTap, CAM_CFG.heightMin, CAM_CFG.heightMax);
       if (kind === 'down') MC.th = THREE.MathUtils.clamp(MC.th - CAM_CFG.heightTap, CAM_CFG.heightMin, CAM_CFG.heightMax);
       if (kind === 'lookRight') MC.tyaw = THREE.MathUtils.clamp(MC.tyaw + CAM_CFG.rotTapDeg, -CAM_CFG.yawMaxDeg, CAM_CFG.yawMaxDeg);
@@ -4011,10 +4015,10 @@ tick();
     if (!MC.ready) init();
     const now = performance.now();
     const hm = k => { if (held[k] && now - MC['_' + k + 'T'] > HOLD_MS) { MC['_' + k + 'moved'] = true; MC.zoomed = MC.zoomed || k === 'in' || k === 'out'; return true; } return false; };
-    if (hm('right')) MC.ts += SPEED.s * dt;
-    if (hm('left')) MC.ts -= SPEED.s * dt;
-    if (hm('in')) MC.tz -= SPEED.z * dt;
-    if (hm('out')) MC.tz += SPEED.z * dt;
+    if (hm('right')) MC.ts += CAM_CFG.railSpeed * dt;
+    if (hm('left')) MC.ts -= CAM_CFG.railSpeed * dt;
+    if (hm('in')) MC.tz -= CAM_CFG.zoomRatePerSec * dt;
+    if (hm('out')) MC.tz += CAM_CFG.zoomRatePerSec * dt;
     if (hm('up')) MC.th = THREE.MathUtils.clamp(MC.th + CAM_CFG.heightSpeed * dt, CAM_CFG.heightMin, CAM_CFG.heightMax);
     if (hm('down')) MC.th = THREE.MathUtils.clamp(MC.th - CAM_CFG.heightSpeed * dt, CAM_CFG.heightMin, CAM_CFG.heightMax);
     if (hm('lookRight')) MC.tyaw = THREE.MathUtils.clamp(MC.tyaw + CAM_CFG.rotSpeedDegPerSec * dt, -CAM_CFG.yawMaxDeg, CAM_CFG.yawMaxDeg);
