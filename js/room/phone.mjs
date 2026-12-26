@@ -19,8 +19,8 @@
  * 手機載不進來時：setPhone 回 ok:false，房間其他一切照舊。
  */
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
-import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261227b';
-import { clampWristQuat } from './anim/rom.mjs?v=20261227b';
+import { PHONE_STAND, BEDSIDE } from './spec.mjs?v=20261227c';
+import { clampWristQuat } from './anim/rom.mjs?v=20261227c';
 
 export const PHONE = {
   url: 'assets/props/phone_512.glb',
@@ -72,7 +72,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
    * 手機座標：螢幕朝 +y、長邊沿 z（+z 是手機頂端）。平面正面朝 +z，所以先轉成朝 +y。
    * 顯示玻璃在 z∈[-0.0719, 0.0720]、x∈[-0.0340, 0.0339]，方塊最高到 y=0.0103；平面放在 y=0.01045，比方塊高一點點。 */
   function addScreen(){
-    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261227b', tex => {
+    new THREE.TextureLoader().load('assets/room/phone-screen.jpg?v=20261227c', tex => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -85,6 +85,8 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
         plane.position.set(-0.00006, 0.01045, 0.00005);
         plane.name = 'phoneScreen';
         obj.add(plane);
+        screen.uv0 = Float32Array.from(geo.attributes.uv.array);
+        setHeldScreenFlip(!!state.phone && state.phoneRaised !== false);
         obj.traverse(o => { if (o.isMesh && o.material && /tile_/.test(o.material.name || '')) o.visible = false; });
         const light = new THREE.SpotLight(0x9cc4ee, SCREEN_LIGHT, 0.45, 0.8, 0.85, 2);
         light.position.set(0, 0.0135, 0); obj.add(light);
@@ -94,6 +96,19 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
       } catch (e) { console.warn('[phone] 手機螢幕加不上（其他照常）：' + (e?.message || e)); }
     }, undefined, () => console.warn('[phone] 手機螢幕圖載不進來（手機照原本的樣子）'));
   }
+
+  /* 2026/12/27 手持時把螢幕圖相對機身轉 180°（U、V 都翻），機身翻正後畫面仍是正的。停放時還原。 */
+  function setHeldScreenFlip(on) {
+    const plane = obj && obj.getObjectByName('phoneScreen');
+    if (!plane || !screen.uv0) return;
+    const uv = plane.geometry.attributes.uv;
+    const src = screen.uv0;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, on ? 1 - src[i * 2] : src[i * 2], on ? 1 - src[i * 2 + 1] : src[i * 2 + 1]);
+    }
+    uv.needsUpdate = true;
+  }
+
   function setScreen(on){
     if (typeof on !== 'boolean') return { ok: false, reason: 'bad_arg' };
     screen.on = on;
@@ -133,6 +148,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     stand.add(obj);
     obj.scale.setScalar(k);
     obj.rotation.set(t - Math.PI / 2, 0, 0);
+    setHeldScreenFlip(false);
     obj.position.set(0, 0.0068, 0.0016).addScaledVector(nrm, 0.0006).addScaledVector(up, PHONE.height / 2);
   }
 
@@ -147,6 +163,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
     spot.add(obj);
     obj.scale.setScalar(k);
     obj.rotation.set(t - Math.PI / 2, 0, 0);   // 長邊 +z 朝上再往 -z（牆角）倒 t；螢幕 +y 朝房間
+    setHeldScreenFlip(false);
     const half = 0.0099 * k / 2;                   // 手機厚度一半
     obj.position.set(0, (PHONE.height / 2) * Math.cos(t) + half * Math.sin(t) + 0.0004, half * Math.cos(t) - 0.001);
   }
@@ -167,6 +184,13 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
       obj.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0));
       obj.position.x = -obj.position.x;
     }
+    /* 2026/12/27 舉起來看時（躺床舉著、phone_up、look_phone）機身上下顛倒：
+     * 模型 -z 才是後鏡頭所在的頂端，舉起來時卻是 +z 朝上。
+     * 只在舉起來時繞螢幕法線（本地 Y）轉 180°。垂在身側 phone_down 原本鏡頭在上，不翻。
+     * 位置不動，停放不走這裡。 */
+    const flip = state.phoneRaised !== false;
+    if (flip) obj.quaternion.multiply(new THREE.Quaternion(0, 1, 0, 0));
+    setHeldScreenFlip(flip);
   }
 
   /* 右手那幾根骨頭「扣掉每幀偏移」之後的樣子 = 姿勢本來的樣子 */
@@ -292,6 +316,7 @@ export function createPhone({ THREE, scene, state, holder, getVrm, nbone, solveA
       const A = animApplied(); for (const n of HELD_BONES) A?.delete(n);
       grip(); neck(false); eyes(false);
     }
+    toHand();   // 舉起來／垂下時重擺手持方向：只有舉起來才翻正機身
     return { ok: true };
   }
 
