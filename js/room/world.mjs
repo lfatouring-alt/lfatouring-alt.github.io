@@ -29,23 +29,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227d';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227e';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261227d';
-import { createRomGuard } from './anim/rom.mjs?v=20261227d';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261227d';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261227d';
-import { createStrip } from './ledstrip.mjs?v=20261227d';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261227e';
+import { createRomGuard } from './anim/rom.mjs?v=20261227e';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261227e';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261227e';
+import { createStrip } from './ledstrip.mjs?v=20261227e';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261227d';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227d';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227d';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261227e';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227e';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227e';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261227d';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261227e';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1673,7 +1673,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227d'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227e'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1966,7 +1966,7 @@ const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261227d';
+  const FRAME_VER = '?v=20261227e';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -2576,7 +2576,7 @@ function loadChar(desc){
           alias: { twintails: ['Twintails', 'Twintails_Bang_Shadow'], shorthair: ['Shorthair', 'ShortHair_Bang_Shadow'], bikini: ['Bikini_Top', 'Bikini_bottom'], earrings: ['Earrings_Chain', 'Earrings_Kuromoji', 'Earrings_Twig'] } },
         /* 2026/12/20 Milky Lulu 三色（PerfectSync）：外套 Tops、內搭上衣 Onepiece、百褶裙 Bottoms、鞋子；襪子與 Active Wear 內衣是畫在身體貼圖上的，改用換貼圖開關；髮圈、髮夾、髮箍、貓耳髮箍。全部預設穿著＝原廠狀態。 */
         milkylulu: { names: ['Jacket', 'Inner', 'Skirt', 'Shoes', 'Socks', 'Underwear', 'Scrunchie', 'Hairpin', 'Headband', 'CatEarHeadband'], off: [],
-          mat: { Jacket: 'Tops_01_CLOTH', Inner: 'Onepiece_00_CLOTH', Skirt: 'Bottoms_01_CLOTH', Shoes: 'Shoes_01_CLOTH', Scrunchie: 'HAIR_02', Hairpin: 'HAIR_07', Headband: 'HAIR_08', CatEarHeadband: 'HAIR_09' },
+          mat: { Jacket: 'Tops_01_CLOTH', Inner: ['Onepiece_00_CLOTH', 'CustomTop_Colorful'], Skirt: ['Bottoms_01_CLOTH', 'CustomSkirt_Colorful'], Shoes: 'Shoes_01_CLOTH', Scrunchie: 'HAIR_02', Hairpin: 'HAIR_07', Headband: 'HAIR_08', CatEarHeadband: 'HAIR_09' },
           tex: { Socks: 'socks', Underwear: 'underwear' },
           alias: { jacket: ['Jacket'], inner: ['Inner'], top: ['Inner'], skirt: ['Skirt'], shoes: ['Shoes'], socks: ['Socks'], underwear: ['Underwear'], scrunchie: ['Scrunchie'], hairpin: ['Hairpin'], headband: ['Headband'], catearheadband: ['CatEarHeadband'], cat_ears: ['CatEarHeadband'] } },
       };
@@ -2592,7 +2592,7 @@ function loadChar(desc){
       if (who === 'kuromoji' && !found['Twintails']) who = null;
       if (who === 'shiromoji' && !found['Swimsuit']) who = null;
       const S = who ? SETS[who] : null;
-      if (S && S.mat) for (const [k, sub] of Object.entries(S.mat)) { const hit = []; for (const key of Object.keys(found)) if (key.startsWith('mat:') && key.includes(sub)) for (const o of found[key]) if (!hit.includes(o)) hit.push(o); if (hit.length) found[k] = hit; }
+      if (S && S.mat) for (const [k, sub] of Object.entries(S.mat)) { const subs = Array.isArray(sub) ? sub : [sub]; const hit = []; for (const key of Object.keys(found)) if (key.startsWith('mat:') && subs.some(s => key.includes(s))) for (const o of found[key]) if (!hit.includes(o)) hit.push(o); if (hit.length) found[k] = hit; }
       const has = S ? S.names.filter(n => found[n] || (S.tex && S.tex[n])) : [];
       const def = n => !(S && S.off.includes(n));
       /* 2026/12/17k 分層記憶（加融：「要記住…不能亂變…我重新整理也不能變」）：每個角色各自記住分層，換人、重新載入都照記住的；沒記過的角色照原本預設。 */
@@ -2704,7 +2704,7 @@ function loadChar(desc){
           else {
             const key = String(part || '');
             const targets = (S.names.includes(key) ? [key] : ((S.alias || {})[key.toLowerCase()] || [])).filter(n => has.includes(n));
-            if (!targets.length) return { ok: false, message: 'part 只能是 ' + has.join('、') + '（或 ' + Object.keys(S.alias || {}).join('、') + '）' };
+            if (!targets.length) { const al = Object.entries(S.alias || {}).filter(([, a]) => a.some(n => has.includes(n))).map(([k]) => k); return { ok: false, message: 'part 只能是 ' + has.join('、') + '（或 ' + al.join('、') + '）' }; }
             targets.forEach(n => on[n] = v === undefined || v === null ? !on[n] : !!v);
           }
           apply(); remember(); window.__BODY?.outfit?.();   // 2026/12/18b 換衣服就套作者配衣數值
