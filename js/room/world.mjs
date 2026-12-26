@@ -20,6 +20,7 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import { GLTFLoader } from '../../vendor/three/GLTFLoader.js';
 import { mergeGeometries } from '../../vendor/three/BufferGeometryUtils.js';   // 2026/12/15 w 陽台欄杆直條合成一個網格
+import { ImprovedNoise } from '../../vendor/three/ImprovedNoise.js';   // 2026/12/27 陽台積雪地形（Three.js r160 內建）
 import { VRMLoaderPlugin, VRMUtils } from '../../vendor/vrm/three-vrm.module.js';
 /* 手势的词表和演法在 js/brain/gestures.mjs：那是数据，页面只是播放器。
  * 放页面里就只能靠眼睛验；放那边，node 能验它有没有碰到不该碰的骨头。 */
@@ -28,23 +29,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227c';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227d';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261227c';
-import { createRomGuard } from './anim/rom.mjs?v=20261227c';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261227c';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261227c';
-import { createStrip } from './ledstrip.mjs?v=20261227c';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261227d';
+import { createRomGuard } from './anim/rom.mjs?v=20261227d';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261227d';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261227d';
+import { createStrip } from './ledstrip.mjs?v=20261227d';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261227c';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227c';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227c';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261227d';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227d';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227d';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261227c';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261227d';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1033,6 +1034,296 @@ if (SLIDING_DOOR) {
   ovalRail('z', bz0, bz1 - 0.02, xR);
   ovalRail('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2);
   ovalRail('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2);   // 2026/12/15 x 後端扶手
+  /* 2026/12/27 陽台積雪第三版（本機，尚未上線）：
+   * 改用高度場 + Three.js 內建 ImprovedNoise，四周靠牆角、欄杆底下、角落與欄杆柱腳堆高，
+   * 往中間變薄並有大小不一的起伏雪堆，部分露出木地板。扶手與下橫桿雪條有粗有細、斷斷續續。
+   * 貼圖使用 ambientCG Snow010A（CC0，1K Color/NormalGL/Roughness），保留冷白受光、晚上變暗、不自發光。
+   * ?snow=0 時不加。 */
+  if (new URLSearchParams(location.search).get('snow') !== '0') {
+    const texLoader = new THREE.TextureLoader();
+    const prepSnowTex = (url, isColor) => {
+      const t = texLoader.load(url, () => { t.needsUpdate = true; window.__requestRender?.(4); });
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const snowAlb = prepSnowTex('assets/room/outside/snow-albedo.jpg', true);
+    const snowNrm = prepSnowTex('assets/room/outside/snow-normal.jpg', false);
+    const snowRgh = prepSnowTex('assets/room/outside/snow-rough.jpg', false);
+    const snowMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: snowAlb,
+      normalMap: snowNrm,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: snowRgh,
+      roughness: 0.92,
+      metalness: 0.0,
+      vertexColors: true,
+    });
+    /* 暖陽與暖燈會把白雪染成米色。把照到雪上的光改成以亮度為準的冷白，亮度仍跟著光走，晚上會暗，不加自發光。 */
+    snowMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      {
+        vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+        float lum = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+        vec3 cool = vec3(0.88, 0.94, 1.05) * lum;
+        reflectedLight.directDiffuse = cool;
+        reflectedLight.indirectDiffuse = vec3(0.0);
+        vec3 spec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+        float sl = dot(spec, vec3(0.2126, 0.7152, 0.0722));
+        reflectedLight.directSpecular = vec3(0.92, 0.96, 1.04) * sl;
+        reflectedLight.indirectSpecular = vec3(0.0);
+      }`);
+    };
+    snowMat.customProgramCacheKey = () => 'balconySnowCool3';
+
+    const perlin = new ImprovedNoise();
+    const fbm = (x, z, seed = 0) =>
+      0.56 * perlin.noise(x, seed, z) +
+      0.27 * perlin.noise(x * 2.13 + 11.7, seed + 3.1, z * 2.13 - 7.3) +
+      0.13 * perlin.noise(x * 4.41 - 5.2, seed + 7.4, z * 4.41 + 13.8) +
+      0.04 * perlin.noise(x * 8.9 + 2.9, seed + 12.2, z * 8.9 - 4.1);
+    const smoothstep = (e0, e1, x) => {
+      const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // 收集欄杆直條腳座標，方便在柱腳額外堆雪
+    const posts = [];
+    {
+      const nLong = Math.max(3, Math.round((bz1 - bz0) / 0.74) + 1);
+      const t0 = bz0 + 0.03, t1 = (bz1 - 0.02) - 0.03;
+      for (let i = 0; i < nLong; i++) posts.push([xR, t0 + (t1 - t0) * i / (nLong - 1)]);
+      const sx0 = xR + RAIL_W / 2 + 0.03, sx1 = lxo - 0.03;
+      for (const zc of [bz1 - 0.02 - RAIL_W / 2, bz0 + 0.02 + RAIL_W / 2]) {
+        for (let i = 1; i < 3; i++) posts.push([sx0 + (sx1 - sx0) * i / 2, zc]);
+      }
+    }
+
+    let totalSnowTris = 0;
+    // ---- 地板堆雪高度場（四周厚、中間薄且部分露木板）----
+    {
+      const x0 = xR - 0.085, x1 = lxo - 0.004, z0 = bz0 + 0.004, z1 = bz1 - 0.004;
+      const nx = 48, nz = 132;
+      const uvScale = 0.85;
+      const rawH = new Float32Array((nx + 1) * (nz + 1));
+      const yArr = new Float32Array((nx + 1) * (nz + 1));
+      const pos = [], uvs = [], cols = [], idx = [];
+      const vid = (i, j) => j * (nx + 1) + i;
+      const corners = [[x0, z0], [x0, z1], [x1, z0], [x1, z1]];
+
+      const sampleRawH = (u, v) => {
+        const wu = u + 0.16 * fbm(u * 1.15, v * 1.15, 2.3);
+        const wv = v + 0.16 * fbm(u * 1.15 + 7.1, v * 1.15 - 4.9, 5.7);
+        const dWall = Math.max(0, x1 - u + 0.10 * fbm(u * 1.8, v * 1.15, 1.1));
+        const dRail = Math.max(0, u - x0 + 0.10 * fbm(u * 1.8, v * 1.25, 3.7));
+        const dZ0 = Math.max(0, v - z0 + 0.10 * fbm(u * 1.35, v * 1.8, 6.2));
+        const dZ1 = Math.max(0, z1 - v + 0.10 * fbm(u * 1.35, v * 1.8, 8.9));
+
+        const mWall = 0.48 + 1.05 * THREE.MathUtils.clamp(fbm(u * 0.9, v * 0.85, 10.4) + 0.55, 0, 1.35);
+        const mRail = 0.38 + 1.12 * THREE.MathUtils.clamp(fbm(u * 1.1, v * 0.95, 14.1) + 0.52, 0, 1.35);
+        const mZ0 = 0.45 + 1.00 * THREE.MathUtils.clamp(fbm(u * 1.15, v * 1.0, 17.6) + 0.55, 0, 1.35);
+        const mZ1 = 0.45 + 1.00 * THREE.MathUtils.clamp(fbm(u * 1.15, v * 1.0, 21.2) + 0.55, 0, 1.35);
+
+        const bWall = 0.098 * mWall * Math.exp(-Math.pow(dWall / 0.33, 1.35));
+        const bRail = 0.068 * mRail * Math.exp(-Math.pow(dRail / 0.29, 1.35));
+        const bZ0 = 0.072 * mZ0 * Math.exp(-Math.pow(dZ0 / 0.33, 1.35));
+        const bZ1 = 0.072 * mZ1 * Math.exp(-Math.pow(dZ1 / 0.33, 1.35));
+        const bank = Math.max(bWall, bRail, bZ0, bZ1) + 0.06 * (bWall + bRail + bZ0 + bZ1);
+
+        let cornerBoost = 0;
+        for (const [cx, cz] of corners) {
+          const dd = (u - cx) * (u - cx) + (v - cz) * (v - cz);
+          const cw = 0.85 + 0.35 * fbm(cx * 2.3 + u * 0.7, cz * 2.3 + v * 0.7, 25.4);
+          cornerBoost += 0.052 * cw * Math.exp(-dd / (0.40 * 0.40));
+        }
+
+        let postBoost = 0;
+        for (const [px, pz] of posts) {
+          const dd = (u - px) * (u - px) + (v - pz) * (v - pz);
+          if (dd < 0.09) postBoost += 0.036 * Math.exp(-dd / (0.13 * 0.13));
+        }
+
+        // 中間區薄雪＋不規則露出木板，有大有小的小雪堆
+        const nBig = fbm(wu * 1.45, wv * 1.30, 31.5);
+        const nMed = fbm(wu * 3.10, wv * 2.85, 37.2);
+        const nFine = fbm(wu * 6.20, wv * 6.20, 44.0);
+        const mid = -0.002 + 0.068 * nBig + 0.028 * nMed + 0.008 * nFine;
+        // 靠最邊緣（牆/欄杆內側 12 公分內）壓住不要被負雜訊挖空
+        const edgeDist = Math.min(x1 - u, u - x0, v - z0, z1 - v);
+        const edgeKeep = 1 - smoothstep(0.05, 0.24, edgeDist);
+        return bank + cornerBoost + postBoost + mid * (1 - 0.65 * edgeKeep) + 0.035 * edgeKeep;
+      };
+
+      const tmpCol = new THREE.Color();
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+        const k = vid(i, j);
+        const u = x0 + (x1 - x0) * i / nx;
+        const v = z0 + (z1 - z0) * j / nz;
+        const h = sampleRawH(u, v);
+        rawH[k] = h;
+        // 門檻過渡：厚度 <= 0.003 的地方壓到木板下，露出的邊緣圓潤無 z-fighting
+        let y;
+        if (h <= 0.000) y = deckY - 0.009;
+        else {
+          const lip = smoothstep(0.000, 0.036, h);
+          y = deckY + THREE.MathUtils.lerp(-0.005, h + 0.003, lip);
+        }
+        yArr[k] = y;
+        pos.push(u, y, v);
+        uvs.push(u / uvScale, v / uvScale);
+        // 頂點色只做極細微的冷調 AO（邊緣與薄處略偏冷灰藍，雪堆頂部乾淨亮白）
+        const aoH = smoothstep(0.005, 0.095, h);
+        const wallAO = 1 - 0.06 * Math.exp(-Math.max(0, x1 - u) / 0.14);
+        const shade = (0.85 + 0.15 * aoH) * wallAO;
+        tmpCol.setRGB(shade * 0.94, shade * 0.97, Math.min(1, shade * 1.02));
+        cols.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      }
+
+      const cutY = deckY - 0.002;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const a = vid(i, j), b = vid(i + 1, j), c = vid(i, j + 1), d = vid(i + 1, j + 1);
+        if (yArr[a] > cutY || yArr[b] > cutY || yArr[c] > cutY) idx.push(a, c, b);
+        if (yArr[b] > cutY || yArr[c] > cutY || yArr[d] > cutY) idx.push(b, c, d);
+      }
+
+      // 四周外緣補一圈薄裙邊到木板頂面，避免低角度看到雪片底下的空隙
+      const addSkirt = (i0, j0, i1, j1) => {
+        const k0 = vid(i0, j0), k1 = vid(i1, j1);
+        if (yArr[k0] <= deckY + 0.001 && yArr[k1] <= deckY + 0.001) return;
+        const p0x = pos[k0 * 3], p0y = Math.max(deckY, yArr[k0]), p0z = pos[k0 * 3 + 2];
+        const p1x = pos[k1 * 3], p1y = Math.max(deckY, yArr[k1]), p1z = pos[k1 * 3 + 2];
+        const base = pos.length / 3;
+        pos.push(p0x, p0y, p0z, p1x, p1y, p1z, p0x, deckY - 0.001, p0z, p1x, deckY - 0.001, p1z);
+        uvs.push(p0x / uvScale, p0z / uvScale, p1x / uvScale, p1z / uvScale, p0x / uvScale, p0z / uvScale, p1x / uvScale, p1z / uvScale);
+        for (let s = 0; s < 4; s++) cols.push(0.84, 0.89, 0.96);
+        idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+      };
+      for (let i = 0; i < nx; i++) { addSkirt(i, 0, i + 1, 0); addSkirt(i + 1, nz, i, nz); }
+      for (let j = 0; j < nz; j++) { addSkirt(0, j + 1, 0, j); addSkirt(nx, j, nx, j + 1); }
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      totalSnowTris += idx.length / 3;
+      const m = new THREE.Mesh(g, snowMat);
+      m.receiveShadow = false; m.castShadow = false; m.name = 'balconySnowDeck';
+      scene.add(m);
+    }
+
+    // ---- 扶手雪條（有粗有細、斷斷續續，露出木扶手）----
+    const railSnow = (axis, a0, a1, c, seed) => {
+      const hw = RAIL_W / 2, hh = RAIL_T / 2, yc = yTop - hh;
+      const L = a1 - a0, nL = Math.max(12, Math.round(L / 0.05)), nT = 10;
+      const pos = [], uvs = [], cols = [], idx = [];
+      const railTop = (px) => {
+        const q = Math.min(1, Math.abs(px) / hw);
+        return yc + hh * Math.sqrt(Math.max(0, 1 - q * q));
+      };
+      const alive = new Uint8Array(nL + 1);
+      for (let k = 0; k <= nL; k++) {
+        const t = a0 + L * k / nL;
+        const maskN = perlin.noise(t * 2.05, seed, 1.7) + 0.42 * perlin.noise(t * 5.2, seed + 4.2, 3.1);
+        const cov = smoothstep(-0.04, 0.22, maskN);
+        const endFade = Math.min(1, (t - a0) / 0.06, (a1 - t) / 0.06);
+        const thickN = THREE.MathUtils.clamp(0.75 + 0.85 * perlin.noise(t * 3.8, seed + 9.3, 6.4), 0.25, 1.35);
+        const halfW = (hw * 0.60 + hw * 0.56 * cov * Math.min(1.0, thickN)) * (0.65 + 0.35 * endFade);
+        const lean = 0.005 * perlin.noise(t * 3.1, seed + 13.7, 2.2);
+        const maxH = 0.040 * cov * endFade * thickN;
+        alive[k] = maxH > 0.003 ? 1 : 0;
+        for (let q = 0; q <= nT; q++) {
+          const f = q / nT * 2 - 1;
+          const px = lean + f * halfW;
+          const dome = Math.sqrt(Math.max(0, 1 - f * f));
+          const micro = 0.85 + 0.30 * perlin.noise(t * 9.5, f * 2.1, seed + 18.0);
+          const yb = Math.abs(px) <= hw ? railTop(px) : yTop - 0.012;
+          const yt = yb - 0.002 + maxH * dome * micro;
+          const wx = axis === 'z' ? c + px : t;
+          const wz = axis === 'z' ? t : c + px;
+          pos.push(wx, yt, wz);
+          uvs.push((f * halfW) / 0.45, t / 0.45);
+          const s = 0.88 + 0.12 * dome;
+          cols.push(s * 0.95, s * 0.98, Math.min(1, s * 1.02));
+        }
+      }
+      const stride = nT + 1;
+      for (let k = 0; k < nL; k++) {
+        if (!alive[k] && !alive[k + 1]) continue;
+        for (let q = 0; q < nT; q++) {
+          const a = k * stride + q, b = a + 1, cc = a + stride, d = cc + 1;
+          idx.push(a, cc, b, b, cc, d);
+        }
+      }
+      if (!idx.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      totalSnowTris += idx.length / 3;
+      const m = new THREE.Mesh(g, snowMat);
+      m.receiveShadow = true; m.castShadow = false; m.name = 'balconySnowRail';
+      scene.add(m);
+    };
+    railSnow('z', bz0, bz1 - 0.02, xR, 3.1);
+    railSnow('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2, 11.7);
+    railSnow('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2, 19.4);
+
+    // ---- 下橫桿頂面斷續小雪條 ----
+    const barSnow = (axis, a0, a1, c, seed) => {
+      const L = a1 - a0, nL = Math.max(10, Math.round(L / 0.08)), nT = 6;
+      const pos = [], uvs = [], cols = [], idx = [];
+      const yb = yBot + 0.005;
+      const alive = new Uint8Array(nL + 1);
+      for (let k = 0; k <= nL; k++) {
+        const t = a0 + 0.03 + (L - 0.06) * k / nL;
+        const maskN = perlin.noise(t * 2.5, seed, 4.1) + 0.4 * perlin.noise(t * 6.0, seed + 2.7, 7.3);
+        const cov = smoothstep(-0.02, 0.24, maskN);
+        const hw = 0.014 + 0.011 * cov;
+        const maxH = 0.022 * cov * (0.7 + 0.6 * Math.max(0, perlin.noise(t * 4.5, seed + 8.1, 2.5)));
+        alive[k] = maxH > 0.0025 ? 1 : 0;
+        for (let q = 0; q <= nT; q++) {
+          const f = q / nT * 2 - 1;
+          const px = f * hw;
+          const dome = Math.sqrt(Math.max(0, 1 - f * f));
+          const yt = yb + maxH * dome;
+          const wx = axis === 'z' ? c + px : t;
+          const wz = axis === 'z' ? t : c + px;
+          pos.push(wx, yt, wz);
+          uvs.push(px / 0.35, t / 0.35);
+          cols.push(0.90, 0.94, 0.99);
+        }
+      }
+      const stride = nT + 1;
+      for (let k = 0; k < nL; k++) {
+        if (!alive[k] && !alive[k + 1]) continue;
+        for (let q = 0; q < nT; q++) {
+          const a = k * stride + q, b = a + 1, cc = a + stride, d = cc + 1;
+          idx.push(a, cc, b, b, cc, d);
+        }
+      }
+      if (!idx.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      totalSnowTris += idx.length / 3;
+      const m = new THREE.Mesh(g, snowMat);
+      m.receiveShadow = true; m.castShadow = false; m.name = 'balconySnowBar';
+      scene.add(m);
+    };
+    barSnow('z', bz0, bz1 - 0.02, xR, 27.3);
+    barSnow('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2, 33.8);
+    barSnow('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2, 41.2);
+    window.__snowTris = totalSnowTris;
+  }
 }
 
 /* 右墙（镜头这侧，只露一条，负责"关起门来"的边界） */
@@ -1382,7 +1673,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227c'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227d'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1675,7 +1966,7 @@ const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261227c';
+  const FRAME_VER = '?v=20261227d';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();

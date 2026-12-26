@@ -18,7 +18,7 @@
  *
  * 想回到舊的白板天空：world.mjs 把 OUTSIDE_VIEW 改成 false。
  *
- * 2026/12/16 v=20261227c（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
+ * 2026/12/16 v=20261227d（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
  *   換成一整張 180 度的全景（pano-day／dusk／night.jpg 2560×1440、pano-mask.png 1280×720，三張對位好），
  *   從前面（+z）往後牆（−z）一路變化：山脈 → 稻田小河 → 隔壁村子屋頂和檳榔樹 → 山尾接海岸漁村 → 大海和防波堤。
  *   視點只有二樓高：海平線就在眼睛高度（el = 0），近處屋頂、樹就在陽台外面。
@@ -224,6 +224,7 @@ void main(){
 `;
 
 /* 建出整個窗外風景。win = { x（窗所在的牆面 x）, z0, z1, y0, y1 }，room = { h }。 */
+export const SNOW_VIEW = new URLSearchParams(location.search).get('snow') !== '0';   // 2026/12/27 雪後景色開關
 export function createOutsideView({ win, roomH, box = null, basePath = 'assets/room/outside/', ver = '' }){
   const L = new THREE.TextureLoader();
   const load = name => {
@@ -237,7 +238,9 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
   // 房子盒子（沒傳就用窗推一個保守的）
   const B = box || { x0: win.x - 0.1, x1: -win.x + 0.1, z0: win.z0 - 3, z1: win.z1 + 3, y1: roomH + 0.15 };
   const U = {
-    tDay: { value: load('pano-day.jpg') }, tDusk: { value: load('pano-dusk.jpg') }, tNight: { value: load('pano-night.jpg') },
+    /* 2026/12/27 雪後景色（加融同意，方案 A）：改讀雪後全景 pano-*-snow.jpg（原圖為底逐像素合成，對位不變）；
+     * 原圖 pano-day／dusk／night.jpg 保留。SNOW_VIEW = false 就切回原本的景色。網址 ?snow=0 也可以暫時看原樣。 */
+    tDay: { value: load(SNOW_VIEW ? 'pano-day-snow.jpg' : 'pano-day.jpg') }, tDusk: { value: load(SNOW_VIEW ? 'pano-dusk-snow.jpg' : 'pano-dusk.jpg') }, tNight: { value: load(SNOW_VIEW ? 'pano-night-snow.jpg' : 'pano-night.jpg') },
     tMask: { value: load('pano-mask.png') },
     uTime: { value: 0 }, uW: { value: new THREE.Vector3(1, 0, 0) }, uDayBright: { value: 1 },
     uSunDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
@@ -248,7 +251,7 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     uCloud: { value: 0.82 },
     uAzSpan: { value: OUTSIDE.azSpanDeg * rad }, uVSpan: { value: OUTSIDE.vSpanDeg * rad },
     uElTop: { value: (1 - OUTSIDE.horizonV) * OUTSIDE.vSpanDeg * rad },
-    uZDay: { value: new THREE.Vector3(0.30, 0.53, 0.87) }, uZDusk: { value: new THREE.Vector3(0.0, 0.21, 0.37) }, uZNight: { value: new THREE.Vector3(0.0, 0.018, 0.095) },
+    uZDay: { value: SNOW_VIEW ? new THREE.Vector3(0.66, 0.72, 0.79) : new THREE.Vector3(0.30, 0.53, 0.87) }, uZDusk: { value: SNOW_VIEW ? new THREE.Vector3(0.36, 0.37, 0.47) : new THREE.Vector3(0.0, 0.21, 0.37) }, uZNight: { value: SNOW_VIEW ? new THREE.Vector3(0.015, 0.045, 0.11) : new THREE.Vector3(0.0, 0.018, 0.095) },   // 2026/12/27 雪天：天頂改冷灰
     uBoxMin: { value: new THREE.Vector3(B.x0, -50, B.z0) }, uBoxMax: { value: new THREE.Vector3(B.x1, B.y1, B.z1) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, depthWrite: true });
