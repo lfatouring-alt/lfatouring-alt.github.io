@@ -28,23 +28,23 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261222b';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261226a';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261222b';
-import { createRomGuard } from './anim/rom.mjs?v=20261222b';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261222b';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261222b';
-import { createStrip } from './ledstrip.mjs?v=20261222b';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261226a';
+import { createRomGuard } from './anim/rom.mjs?v=20261226a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createOutsideView } from './outside.mjs?v=20261226a';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261226a';
+import { createStrip } from './ledstrip.mjs?v=20261226a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261222b';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261222b';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261222b';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261226a';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261226a';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261226a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261222b';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261226a';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1382,7 +1382,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261222b'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261226a'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1673,7 +1673,7 @@ const PEND_I = 2.85;   // 2026/12/16：天花板 2.05 → 2.54，燈離地多 0.
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261222b';
+  const FRAME_VER = '?v=20261226a';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3808,16 +3808,18 @@ tick();
   const TMIN = Math.tan(6 * Math.PI / 180), TCAP = Math.tan(46 * Math.PI / 180);   // 水平視角：最窄 12°、最廣 92°
   const aspect = () => innerWidth / innerHeight;
   const MC = { on: true, ready: false, s: 0, ts: 0, z: 0, tz: 0, zoomed: false };
-  let RAIL = null, FIT0 = 1, CAM_Y = 1.34, PITCH = 0.2;
+  /* 2026/12/26：鏡頭朝向與高度集中設定（後續調整控制系統可直接改這裡，保留 'center' 可切回舊朝向） */
+  const CAM_CFG = { lookMode: 'railNormal', pitchDeg: 0, height: 1.34 };   // lookMode: 'railNormal' | 'center'；pitchDeg: 俯角（度，0＝水平，正俯負仰）
+  let RAIL = null, FIT0 = 1, CAM_Y = CAM_CFG.height, PITCH = 0.2;
 
   /* 軌道：圓角長方形。順序：前面往右 → 右牆往後 → 後牆往左 → 左牆往前（s 增加 ＝ 鏡頭往畫面右邊走，→ 鍵） */
   function buildRail(){
     /* 2026/12/15 ze：加融 20:09 左邊那一段移到陽台欄杆外面：欄杆外緣 x = (左牆外面 lx−0.10) − 陽台深 − 扶手寬 0.066，再往外 0.12；右、後、前三邊不動。高度 1.34 在欄杆（約 1.08）上面 */
     const railOuterX = (-XW - 0.10) - BALC.depth - 0.066;
     const xl = railOuterX - 0.12 - 2 * STEP, xr = XW + MARGIN, zb = ZBW - MARGIN, zf = Z_FRONT + MARGIN, R = R_CORNER;
-    const pts = [], push = (x, z) => pts.push([x, z]);
-    const line = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.04)); for (let i = 0; i < n; i++) push(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); };
-    const arc = (cx, cz, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * R / 0.03)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; push(cx + R * Math.cos(a), cz + R * Math.sin(a)); } };
+    const pts = [], norms = [], push = (x, z, nx, nz) => { pts.push([x, z]); norms.push([nx, nz]); };
+    const line = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0) || 1, n = Math.max(1, Math.ceil(d / 0.04)), nx = (z1 - z0) / d, nz = -(x1 - x0) / d; for (let i = 0; i < n; i++) push(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, nx, nz); };
+    const arc = (cx, cz, a0, a1) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * R / 0.03)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; push(cx + R * Math.cos(a), cz + R * Math.sin(a), -Math.cos(a), -Math.sin(a)); } };
     line(xl + R, zf, xr - R, zf);
     arc(xr - R, zf - R, Math.PI / 2, 0);
     line(xr, zf - R, xr, zb + R);
@@ -3828,17 +3830,23 @@ tick();
     arc(xl + R, zf - R, Math.PI, Math.PI / 2);
     const cum = [0]; for (let i = 1; i <= pts.length; i++) { const a = pts[i - 1], b = pts[i % pts.length]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
     const L = cum[pts.length];
-    const at = s => {
+    const segAt = s => {
       s = ((s % L) + L) % L;
       let lo = 0, hi = pts.length;
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
-      const a = pts[lo], b = pts[(lo + 1) % pts.length], t = (s - cum[lo]) / ((cum[lo + 1] - cum[lo]) || 1);
-      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      return [lo, (lo + 1) % pts.length, (s - cum[lo]) / ((cum[lo + 1] - cum[lo]) || 1)];
+    };
+    const at = s => { const [lo, hi, t] = segAt(s), a = pts[lo], b = pts[hi]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    const normalAt = s => {
+      const [lo, hi, t] = segAt(s), a = norms[lo], b = norms[hi];
+      const dx = a[0] + (b[0] - a[0]) * t, dz = a[1] + (b[1] - a[1]) * t, d = Math.hypot(dx, dz) || 1;
+      return [dx / d, dz / d];
     };
     const nearest = (x, z) => { let bi = 0, bd = 1e9; for (let i = 0; i < pts.length; i++) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2; if (d < bd) { bd = d; bi = i; } } return cum[bi]; };
-    return { xl, xr, zb, zf, R, L, at, nearest };
+    return { xl, xr, zb, zf, R, L, at, normalAt, nearest };
   }
   const dirTo = (px, pz) => { const dx = TGT.x - px, dz = TGT.z - pz, n = Math.hypot(dx, dz) || 1; return [dx / n, dz / n]; };
+  const lookDir = (px, pz, s) => CAM_CFG.lookMode === 'railNormal' ? RAIL.normalAt(s) : dirTo(px, pz);
 
   /* 預設視角＝舊預設鏡頭：垂直 38°（CAM_HOME.fov）。窄螢幕開頁時 FIT 退遠，這裡改成同比例變廣（位置不動、不漂移）。 */
   function defaultTan(){
@@ -3880,8 +3888,10 @@ tick();
   }
   function init(){
     FIT0 = FIT;
-    CAM_Y = 1.34 + (FIT0 - 1) * 0.32;
-    PITCH = Math.atan2(CAM_Y - (CAM_HOME.t[1] + (FIT0 - 1) * 0.26), CAM_HOME.p[2] * FIT0 - CAM_HOME.t[2]);   // 預設俯角（約 11°）
+    CAM_Y = CAM_CFG.lookMode === 'center' ? CAM_CFG.height + (FIT0 - 1) * 0.32 : CAM_CFG.height;
+    PITCH = CAM_CFG.lookMode === 'center'
+      ? Math.atan2(CAM_Y - (CAM_HOME.t[1] + (FIT0 - 1) * 0.26), CAM_HOME.p[2] * FIT0 - CAM_HOME.t[2])   // 舊預設俯角（約 11°）
+      : THREE.MathUtils.degToRad(CAM_CFG.pitchDeg);
     MARGIN = CAM_HOME.p[2] * FIT0 - Z_FRONT0;   // 2026/12/16：軌道離牆的距離維持延伸前的值，前牆往前推多少，前面那段軌道就往前多少
     RAIL = buildRail();
     initWalls();
@@ -3892,12 +3902,14 @@ tick();
   const _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0), _e = new THREE.Vector3(), _t = new THREE.Vector3();
   let _lastFov = 0, _lastAsp = 0;
   function apply(snap){
-    const [px, pz] = RAIL.at(MC.s), [dx, dz] = dirTo(px, pz);
+    const [px, pz] = RAIL.at(MC.s), [dx, dz] = lookDir(px, pz, MC.s);
     const wmax = widest(px, pz, dx, dz);
     MC.tz = THREE.MathUtils.clamp(MC.tz, Math.log(TMIN), Math.log(wmax));
     MC.z = THREE.MathUtils.clamp(MC.z, Math.log(TMIN), Math.log(wmax));
-    cam.position.set(px, CAM_Y, pz);
-    _e.set(px, CAM_Y, pz); _t.set(px + dx * Math.cos(PITCH), CAM_Y - Math.sin(PITCH), pz + dz * Math.cos(PITCH));
+    const y = CAM_CFG.lookMode === 'railNormal' ? CAM_CFG.height : CAM_Y;
+    const pitch = CAM_CFG.lookMode === 'railNormal' ? THREE.MathUtils.degToRad(CAM_CFG.pitchDeg) : PITCH;
+    cam.position.set(px, y, pz);
+    _e.set(px, y, pz); _t.set(px + dx * Math.cos(pitch), y - Math.sin(pitch), pz + dz * Math.cos(pitch));
     _m.lookAt(_e, _t, _up); cam.quaternion.setFromRotationMatrix(_m);
     const a = aspect(), fov = 2 * Math.atan(Math.exp(MC.z) / a) * 180 / Math.PI;
     if (Math.abs(fov - _lastFov) > 0.005 || Math.abs(a - _lastAsp) > 1e-4) { cam.fov = fov; cam.aspect = a; cam.updateProjectionMatrix(); _lastFov = fov; _lastAsp = a; }
@@ -3935,7 +3947,7 @@ tick();
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   window.__camManual = MC;
-  window.__camRail = { get: () => RAIL, press, release, margin: () => MARGIN, walls: () => WALLS.map(w => [w.side, +w.o.toFixed(2), w.m.visible]) };
+  window.__camRail = { cfg: CAM_CFG, get: () => RAIL, press, release, margin: () => MARGIN, walls: () => WALLS.map(w => [w.side, +w.o.toFixed(2), w.m.visible]) };
   window.__camManualTick = dt => {
     if (!MC.ready) init();
     const now = performance.now();
