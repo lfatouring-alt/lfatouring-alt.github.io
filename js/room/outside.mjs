@@ -18,7 +18,7 @@
  *
  * 想回到舊的白板天空：world.mjs 把 OUTSIDE_VIEW 改成 false。
  *
- * 2026/12/16 v=20261227e（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
+ * 2026/12/16 v=20261227f（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
  *   換成一整張 180 度的全景（pano-day／dusk／night.jpg 2560×1440、pano-mask.png 1280×720，三張對位好），
  *   從前面（+z）往後牆（−z）一路變化：山脈 → 稻田小河 → 隔壁村子屋頂和檳榔樹 → 山尾接海岸漁村 → 大海和防波堤。
  *   視點只有二樓高：海平線就在眼睛高度（el = 0），近處屋頂、樹就在陽台外面。
@@ -241,6 +241,9 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     /* 2026/12/27 雪後景色（加融同意，方案 A）：改讀雪後全景 pano-*-snow.jpg（原圖為底逐像素合成，對位不變）；
      * 原圖 pano-day／dusk／night.jpg 保留。SNOW_VIEW = false 就切回原本的景色。網址 ?snow=0 也可以暫時看原樣。 */
     tDay: { value: load(SNOW_VIEW ? 'pano-day-snow.jpg' : 'pano-day.jpg') }, tDusk: { value: load(SNOW_VIEW ? 'pano-dusk-snow.jpg' : 'pano-dusk.jpg') }, tNight: { value: load(SNOW_VIEW ? 'pano-night-snow.jpg' : 'pano-night.jpg') },
+    /* 2026/12/27 天氣切換：兩套全景都先載好，之後換天氣只換 uniform 指到的貼圖，不用重新整理 */
+    _snow: { day: load('pano-day-snow.jpg'), dusk: load('pano-dusk-snow.jpg'), night: load('pano-night-snow.jpg') },
+    _clear: { day: load('pano-day.jpg'), dusk: load('pano-dusk.jpg'), night: load('pano-night.jpg') },
     tMask: { value: load('pano-mask.png') },
     uTime: { value: 0 }, uW: { value: new THREE.Vector3(1, 0, 0) }, uDayBright: { value: 1 },
     uSunDir: { value: new THREE.Vector3(0, -1, 0) }, uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
@@ -275,6 +278,17 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
   }
   const api = {
     mesh, uniforms: U, hourOverride: null, cloud: 0.82,
+    /* 2026/12/27 天氣切換：on=true 雪後全景＋冷灰天頂，false 原本全景＋原本天頂 */
+    setSnow(on){
+      on = !!on;
+      const T = on ? U._snow : U._clear;
+      U.tDay.value = T.day; U.tDusk.value = T.dusk; U.tNight.value = T.night;
+      U.uZDay.value.set(...(on ? [0.66, 0.72, 0.79] : [0.30, 0.53, 0.87]));
+      U.uZDusk.value.set(...(on ? [0.36, 0.37, 0.47] : [0.0, 0.21, 0.37]));
+      U.uZNight.value.set(...(on ? [0.015, 0.045, 0.11] : [0.0, 0.018, 0.095]));
+      api.snow = on;
+    },
+    snow: SNOW_VIEW,
     /* 台灣時間（小時，含小數） */
     taipeiHour(){ return ((Date.now() + 8 * 3600e3) % 86400e3) / 3600e3; },
     /* k = 現有的 DAY.k（日光係數 1..0.03） */

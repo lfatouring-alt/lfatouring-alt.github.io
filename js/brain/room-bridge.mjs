@@ -26,12 +26,28 @@ export function attachRoom(win, { registry } = {}) {
   if (!R) throw new Error('attachRoom 需要一个 registry（createRegistry()）');
   if (!state || !FURN || !INTS) throw new Error('房间没准备好：缺少 __state / __FURN / __INTS');
 
-  function bedPose(name, slot) {
+  async function bedPose(name, slot, signal = null) {
+    /* 2026/12/27 走路與坐下修正：不在床上、而且離這個接點的床邊站位超過 0.45 公尺時，先走過去再坐／躺（原本直接放到床上）。
+     * 已經在床上（躺或坐床邊）照舊直接換接點。 */
+    const zh = { left: '左邊', right: '右邊', foot: '床尾', center: '中間' };
+    const notes = [];
+    const onBed = state.poseName === 'lie' || state.poseName === 'sit_bed';
+    const st = NAV && NAV.bedStand ? NAV.bedStand(name, slot) : null;
+    if (!onBed && st) {
+      const far = Math.hypot(st.x - state.pos.x, st.z - state.pos.z);
+      if (far > 0.45) {
+        if (state.poseName === 'sit' || state.poseName === 'desk') { applyPose('stand'); notes.push('先站起來'); }
+        const from = [state.pos.x, state.pos.z];
+        state.pending = null;
+        walkTo(st.x, st.z);
+        await await_(() => !state.walking, 19000, signal);
+        notes.push('先從 (' + f2(from[0]) + ', ' + f2(from[1]) + ') 走到床邊站位 (' + f2(st.x) + ', ' + f2(st.z) + ')');
+      }
+    }
     state.pending = null; state.walking = false;
     applyPose(name, slot !== undefined ? { slot } : {});
     win.__poke?.();
-    const zh = { left: '左邊', right: '右邊', foot: '床尾', center: '中間' };
-    return { ok: true, effect: (name === 'lie' ? '躺到床上' : '坐在床邊') + (state.bedSlot ? '（' + (zh[state.bedSlot] || state.bedSlot) + '）' : '') };
+    return { ok: true, effect: (notes.length ? notes.join('；') + '，再' : '') + (name === 'lie' ? '躺到床上' : '坐在床邊') + (state.bedSlot ? '（' + (zh[state.bedSlot] || state.bedSlot) + '）' : '') };
   }
 
   /* ---- 屋子自己的账：实体、位置、可达性，都不外传 ---- */
@@ -77,6 +93,7 @@ export function attachRoom(win, { registry } = {}) {
    * 停下是"停在这里"，不是"暂停一下继续"。 */
   function haltHere() {
     state.want.copy(state.pos);
+    state.via = null;   // 2026/12/27 多點路徑：停下時把剩下的中途點也清掉
     state.pending = null;
     state.walking = false;
     state.poseName = 'stand';
@@ -170,6 +187,39 @@ export function attachRoom(win, { registry } = {}) {
     } finally { it._plan = null; }
   }
 
+  /* 2026/12/27 走路與坐下修正：go_to {"path":[{"x":..,"z":..}, ...]} 多點連續走，轉角不停。
+   * 每個點照單點 go_to 同一套規則夾範圍、判斷家具；被挪的點在回報裡講清楚。最後一點是終點。 */
+  async function goToPath(args, signal){
+    if (!NAV) return { ok: false, reason: 'unsupported', message: '這頁沒有座標資料' };
+    let raw = args.path;
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = null; } }
+    if (!Array.isArray(raw) || !raw.length) return { ok: false, reason: 'bad_arg', message: 'path 要是一串點，例如 [{"x":0,"z":1},{"x":1,"z":0.5}]' };
+    if (raw.length > 12) return { ok: false, reason: 'bad_arg', message: 'path 最多 12 個點' };
+    const notes = [], pts = [];
+    for (let i = 0; i < raw.length; i++) {
+      const q = raw[i] || {};
+      const x0 = Math.round(num(Array.isArray(q) ? q[0] : q.x) * 100) / 100, z0 = Math.round(num(Array.isArray(q) ? q[1] : q.z) * 100) / 100;
+      if (!Number.isFinite(x0) || !Number.isFinite(z0)) return { ok: false, reason: 'bad_arg', message: 'path 第 ' + (i + 1) + ' 個點的 x、z 要是數字（公尺）' };
+      const cl = NAV.clamp ? NAV.clamp(x0, z0) : [x0, z0];
+      const cx = Math.round(cl[0] * 100) / 100, cz = Math.round(cl[1] * 100) / 100;
+      if (cx !== x0 || cz !== z0) notes.push('第 ' + (i + 1) + ' 個點 (' + f2(x0) + ', ' + f2(z0) + ') 在可走範圍外，改到邊界');
+      const adj = NAV.adjust(cx, cz);
+      if (adj.moved) notes.push('第 ' + (i + 1) + ' 個點 (' + f2(x0) + ', ' + f2(z0) + ') 在' + adj.hit + '裡面，改成' + adj.hit + '旁邊的 (' + f2(adj.x) + ', ' + f2(adj.z) + ')');
+      pts.push([adj.x, adj.z]);
+    }
+    if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie' || state.poseName === 'sit_bed') { applyPose('stand'); notes.push('先站起來'); }
+    const from = [state.pos.x, state.pos.z];
+    let len = 0, px = state.pos.x, pz = state.pos.z;
+    for (const q of pts) { len += Math.hypot(q[0] - px, q[1] - pz); px = q[0]; pz = q[1]; }
+    if (len >= 0.015) {
+      walkTo(pts[0][0], pts[0][1], pts);
+      await await_(() => !state.walking, Math.min(60000, 19000 + Math.ceil(len * 1500)), signal);
+    }
+    const fd = faceDesc();
+    return { ok: true, effect: '從 (' + f2(from[0]) + ', ' + f2(from[1]) + ') 沿 ' + pts.length + ' 個點連續走到 (' + f2(state.pos.x) + ', ' + f2(state.pos.z) + ')'
+      + (notes.length ? '；' + notes.join('；') : '') + '；現在' + fd.word + '（' + Math.round(fd.d) + '°）' };
+  }
+
   async function goToPoint(args, signal){
     if (!NAV) return { ok: false, reason: 'unsupported', message: '這頁沒有座標資料' };
     let x, z, label = '';
@@ -189,7 +239,7 @@ export function attachRoom(win, { registry } = {}) {
     if (NAV.balcony && x < NAV.balcony.wallX && cx >= NAV.balcony.wallX) notes.push('陽台拉門關著，要先 toggle door:1 開門');
     else if (cx !== x || cz !== z) notes.push('原本的點在可走範圍外，改到邊界');
     const adj = NAV.adjust(cx, cz);
-    if (adj.moved) notes.push('原本的點在' + adj.hit + '裡面，改站到' + adj.hit + '旁邊');
+    if (adj.moved) notes.push('原本要去的 (' + f2(x) + ', ' + f2(z) + ') 在' + adj.hit + '裡面，所以改站到' + adj.hit + '旁邊的 (' + f2(adj.x) + ', ' + f2(adj.z) + ')');
     if (state.poseName === 'sit' || state.poseName === 'desk' || state.poseName === 'lie' || state.poseName === 'sit_bed') { applyPose('stand'); notes.push('先站起來'); }
     const from = [state.pos.x, state.pos.z];
     const dist = Math.hypot(adj.x - state.pos.x, adj.z - state.pos.z);
@@ -259,6 +309,7 @@ export function attachRoom(win, { registry } = {}) {
       run: async (w, args, { signal } = {}) => {
         const { target } = args;
         /* 2026/12/15 座標走路：go_to {x, z} 或 {spot} */
+        if (!target && args.path !== undefined) return goToPath(args, signal);   // 2026/12/27 多點連續走
         if (!target && (args.x !== undefined || args.z !== undefined || args.spot !== undefined)) {
           return goToPoint(args, signal);
         }
@@ -431,14 +482,14 @@ export function attachRoom(win, { registry } = {}) {
       description: '躺到床上，可選左邊或右邊（slot: left / right；不給就躺中間）',
       intent: '躺下',
       schema: { slot: { type: 'enum', values: ['left', 'right', 'center'], required: false } },
-      run: (w, args = {}) => bedPose('lie', args.slot),
+      run: (w, args = {}, { signal } = {}) => bedPose('lie', args.slot, signal),
     },
     {
       name: 'sit_bed',
       description: '坐在床邊，可選左邊、右邊或床尾（slot: left / right / foot；不給就坐床尾）',
       intent: '坐床邊',
       schema: { slot: { type: 'enum', values: ['left', 'right', 'foot'], required: false } },
-      run: (w, args = {}) => bedPose('sit_bed', args.slot),
+      run: (w, args = {}, { signal } = {}) => bedPose('sit_bed', args.slot, signal),
     },
     {
       name: 'stand_up',

@@ -29,23 +29,24 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227e';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227f';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261227e';
-import { createRomGuard } from './anim/rom.mjs?v=20261227e';   // 2026/12/20 人體關節可動角度（ROM）統一保護
-import { createOutsideView } from './outside.mjs?v=20261227e';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261227e';
-import { createStrip } from './ledstrip.mjs?v=20261227e';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createPhone, PHONE } from './phone.mjs?v=20261227f';
+import { createRomGuard } from './anim/rom.mjs?v=20261227f';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+let SNOW_MESHES = [];   // 2026/12/27 天氣切換：陽台積雪網格（建世界時收集）
+import { createOutsideView, SNOW_VIEW } from './outside.mjs?v=20261227f';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261227f';
+import { createStrip } from './ledstrip.mjs?v=20261227f';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261227e';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227e';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227e';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261227f';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227f';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227f';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261227e';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261227f';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -313,6 +314,7 @@ function taipeiScheduleLevel(){
   return 5;
 }
 let lastSched = 0;
+let DAY_HOLD = false;   // 2026/12/27 光線時段：light 指令固定時段時為 true，不跟台灣時間；env real 解除
 {
   const q = parseInt(new URLSearchParams(location.search).get('sun') || '', 10);
   if(q >= 1 && q <= 5){ DAY.level = q; DAY.k = DAY_K[q - 1]; }
@@ -321,7 +323,7 @@ let lastSched = 0;
     DAY.level = lastSched; DAY.k = DAY_K[lastSched - 1];
     const followClock = () => {
       const s = taipeiScheduleLevel();
-      if(s !== lastSched){ lastSched = s; DAY.level = s; }
+      if(s !== lastSched){ lastSched = s; if(!DAY_HOLD) DAY.level = s; }   // 2026/12/27 固定時段時只記時間表，不改亮度
     };
     setInterval(followClock, 30000);
     document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') followClock(); });
@@ -1039,7 +1041,7 @@ if (SLIDING_DOOR) {
    * 往中間變薄並有大小不一的起伏雪堆，部分露出木地板。扶手與下橫桿雪條有粗有細、斷斷續續。
    * 貼圖使用 ambientCG Snow010A（CC0，1K Color/NormalGL/Roughness），保留冷白受光、晚上變暗、不自發光。
    * ?snow=0 時不加。 */
-  if (new URLSearchParams(location.search).get('snow') !== '0') {
+  {   // 2026/12/27 天氣切換：積雪一律建好，晴天時只是藏起來（visible=false），之後可以即時切換
     const texLoader = new THREE.TextureLoader();
     const prepSnowTex = (url, isColor) => {
       const t = texLoader.load(url, () => { t.needsUpdate = true; window.__requestRender?.(4); });
@@ -1323,6 +1325,8 @@ if (SLIDING_DOOR) {
     barSnow('x', xR + RAIL_W / 2, lxo, bz1 - 0.02 - RAIL_W / 2, 33.8);
     barSnow('x', xR + RAIL_W / 2, lxo, bz0 + 0.02 + RAIL_W / 2, 41.2);
     window.__snowTris = totalSnowTris;
+    SNOW_MESHES = scene.children.filter(o => /^balconySnow/.test(o.name || ''));
+    for (const m of SNOW_MESHES) m.visible = SNOW_VIEW;
   }
 }
 
@@ -1673,7 +1677,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227e'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227f'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1966,7 +1970,7 @@ const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261227e';
+  const FRAME_VER = '?v=20261227f';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3278,9 +3282,18 @@ function routeDoor(){
   state._route = true;
 }
 
-function walkTo(x, z){
+function walkTo(x, z, path){
   state.pending = null; state.via = null; state._route = false;
   applyPose('stand');
+  /* 2026/12/27 走路與坐下修正：path = [[x,z],...] 多點路徑，第一點當目前目標，其餘放 via；到中途點不停、直接接下一段 */
+  if (Array.isArray(path) && path.length) {
+    const pts = path.map(q => { const [ax, az] = clampTarget(q[0], q[1]); return new THREE.Vector3(ax, 0, az); });
+    state.want.copy(pts[0]);
+    state.via = pts.slice(1);
+    state.walking = true;
+    poke();
+    return;
+  }
   const [cx, cz] = clampTarget(x, z);
   state.want.set(cx, 0, cz);
   state.walking = true;
@@ -3948,7 +3961,12 @@ function tick(){
       }
       const d = state.want.clone().sub(state.pos);
       d.y = 0;
-      const dist = d.length();
+      let dist = d.length();
+      /* 2026/12/27 走路與坐下修正：到了中途點（via 還有點）就在同一步換下一段目標，轉角不停、不掉速 */
+      for (let _k = 0; _k < 8 && !doorWait && dist <= 0.015 && state.via && state.via.length; _k++) {
+        state.want.copy(state.via.shift());
+        d.copy(state.want).sub(state.pos); d.y = 0; dist = d.length();
+      }
       if(doorWait){
         // 站著等門推到全開
       } else if(dist > 0.015){
@@ -3962,6 +3980,8 @@ function tick(){
         const p = state.pending; state.pending = null;
         state.pos.copy(p.at);
         applyPose(p.action);
+        /* 2026/12/27 走路與坐下修正：坐下／坐桌前後轉成家具登記的面向（走路時 faceWant 被移動方向蓋掉） */
+        if (typeof p.face === 'number' && (p.action === 'sit' || p.action === 'desk')) state.faceWant = p.face;
         state.walking = false;
       } else {
         state.walking = false; state._route = false;
@@ -4402,6 +4422,78 @@ if(q.has('vrm')){
 }
 
 window.__state = state;
+/* 2026/12/27 天氣＋光線時段切換（加融同意；只給莉歐拉用指令切，沒有按鈕）：
+ *   weather {"type":"snow"|"clear"}   天氣：snow 雪後窗外＋陽台積雪；clear 原本窗外、沒有積雪
+ *   light {"time":"dawn"|"morning"|"day"|"dusk"|"evening"|"night"} 或 {"level":1..5}   固定光線時段
+ *   env {"mode":"real"}   光線回到現實：只讓光線重新跟台灣時間，天氣不動（維持最後設定的天氣）
+ * 之後要加下雨、起霧：在 WEATHERS 多加一筆（snow: 要不要顯示雪景），並在 outside.mjs 準備對應全景。
+ * 選好的狀態放在 fullState().env = { weather, light }（light 為 'real' 或時段名），由 room-save 存，重新整理後照樣。
+ * 網址 ?snow=0 仍可暫時看晴天（只影響這次開頁看到的，不改存的狀態）。 */
+const WEATHERS = {
+  snow:  { snow: true,  zh: '下雪（雪後窗外＋陽台積雪）' },
+  clear: { snow: false, zh: '晴天（原本窗外、沒有積雪）' },
+};
+const LIGHT_TIMES = {   // 對應原本日光 1..5 段
+  day:     { level: 1, zh: '白天' },
+  morning: { level: 2, zh: '早上／傍晚前' },
+  dawn:    { level: 3, zh: '清晨／黃昏' },
+  dusk:    { level: 3, zh: '黃昏／清晨' },
+  evening: { level: 4, zh: '晚上' },
+  night:   { level: 5, zh: '深夜' },
+};
+const LEVEL_TIME = { 1: 'day', 2: 'morning', 3: 'dusk', 4: 'evening', 5: 'night' };
+const ENV = { weather: 'snow', light: 'real', viewWeather: null };   // 沒有存檔時維持現在上線的樣子（雪景）；?snow=0 只改這次看到的
+const QSNOW = new URLSearchParams(location.search).get('snow');
+function shownWeather(){ return ENV.viewWeather || ENV.weather; }
+function applyWeather(){
+  const W = WEATHERS[shownWeather()] || WEATHERS.clear;
+  if (DAY.outside && DAY.outside.setSnow) DAY.outside.setSnow(W.snow);
+  for (const m of SNOW_MESHES) m.visible = W.snow;
+  window.__requestRender && window.__requestRender(8);
+}
+function envState(){
+  return { weather: ENV.weather, light: ENV.light, level: DAY.level, shown: shownWeather(), scheduleLevel: taipeiScheduleLevel(),
+    weatherZh: (WEATHERS[ENV.weather] || {}).zh || ENV.weather,
+    lightZh: ENV.light === 'real' ? '跟現實時間' : ((LIGHT_TIMES[ENV.light] || {}).zh || ENV.light) };
+}
+const ENV_API = {
+  weathers: () => Object.keys(WEATHERS), times: () => Object.keys(LIGHT_TIMES),
+  state: envState,
+  setWeather(type){
+    type = String(type || '').trim().toLowerCase();
+    if (!WEATHERS[type]) return { ok: false, message: '天氣只能是 ' + Object.keys(WEATHERS).join('、') };
+    ENV.weather = type; ENV.viewWeather = null; applyWeather();
+    return { ok: true };
+  },
+  setLight(time, level){
+    let name = null;
+    if (level !== undefined && level !== null && level !== '') { const l = Math.round(Number(level)); if (l >= 1 && l <= 5) name = LEVEL_TIME[l]; }
+    else if (time !== undefined && time !== null) {
+      const t = String(time).trim().toLowerCase();
+      if (LIGHT_TIMES[t]) name = t; else if (/^[1-5]$/.test(t)) name = LEVEL_TIME[+t];
+      else if (t === 'real' || t === 'auto') return ENV_API.realLight();
+    }
+    if (!name) return { ok: false, message: '時段只能是 ' + Object.keys(LIGHT_TIMES).join('、') + '，或 level 1～5' };
+    ENV.light = name; DAY_HOLD = true; DAY.level = LIGHT_TIMES[name].level;
+    window.__requestRender && window.__requestRender(8);
+    return { ok: true };
+  },
+  realLight(){
+    ENV.light = 'real'; DAY_HOLD = false; lastSched = taipeiScheduleLevel(); DAY.level = lastSched;
+    window.__requestRender && window.__requestRender(8);
+    return { ok: true };
+  },
+  real(){ return ENV_API.realLight(); },   // 2026/12/27 更正：只讓光線回到跟現實時間，天氣不改
+  /* 存檔套用：{ weather, light }；沒寫的不動 */
+  apply(e){
+    if (!e || typeof e !== 'object') return false;
+    if (typeof e.light === 'string') { if (e.light === 'real') ENV_API.realLight(); else ENV_API.setLight(e.light); }
+    if (typeof e.weather === 'string' && WEATHERS[e.weather]) { ENV.weather = e.weather; ENV.viewWeather = (QSNOW === '0') ? 'clear' : (QSNOW === '1' ? 'snow' : null); applyWeather(); }
+    return true;
+  },
+};
+if (QSNOW === '0') ENV.viewWeather = 'clear'; else if (QSNOW === '1') ENV.viewWeather = 'snow';
+window.__ENV = ENV_API;
 window.__setDaylight = setDaylight;          // 2026/12/14 窗外日光 1..5
 window.__daylight = () => ({ level: DAY.level, k: +DAY.k.toFixed(3) });
 window.__apply = applyPose;
@@ -4591,11 +4683,19 @@ window.__walk = walkTo;
     { name: '落地燈', x0: -1.62 - SHIFT - 0.17, x1: -1.62 - SHIFT + 0.17, z0: 0.86 - 0.17, z1: 0.86 + 0.17 },
   ];
   const MARGIN = 0.17;   // 身體半徑，站在家具外這麼多
+  /* 2026/12/27 走路與坐下修正：家具登記的站位（椅子旁、床邊…）本來就是要站的地方，就算落在「家具＋身體半徑」裡也不挪。
+   * 點本身在家具實體裡面（不是站位）才挪，而且回報講清楚。 */
+  const STANDS = FURN.map(f => f.userData && f.userData.spot).filter(Boolean).map(v => [v.x, v.z]);
+  for (const k of Object.keys(BED_POINTS.stand)) { const v = BED_POINTS.stand[k]; STANDS.push([v.x, v.z]); }
+  const nearStand = (x, z) => STANDS.some(q => Math.hypot(q[0] - x, q[1] - z) <= 0.06);
   const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
   const bounds = { x0: -ROOM.w / 2 + 0.35, x1: ROOM.w / 2 - 0.35, z0: ZC - ROOM.d / 2 + 0.30, z1: Z_FRONT - 0.15 };
   function adjust(x, z){
-    const hit = BLOCK.find(b => inside(b, x, z, MARGIN));
-    if (!hit) return { x, z, moved: false };
+    const solid = BLOCK.find(b => inside(b, x, z, 0));
+    if (!solid && nearStand(x, z)) return { x, z, moved: false, stand: true };
+    if (solid && nearStand(x, z)) return { x, z, moved: false, stand: true };
+    if (!solid) return { x, z, moved: false };   // 家具旁邊的空地板：直接走得到
+    const hit = solid;
     // 從原點往外一圈圈找最近的可站點（每 2 公分一圈、每圈 48 個方向）
     for (let r = 0.02; r < 2.5; r += 0.02) {
       let best = null;
@@ -4613,6 +4713,7 @@ window.__walk = walkTo;
   window.__NAV = {
     bounds, adjust, blocks: BLOCK,
     /* 2026/12/15 w：陽台。bounds 還是房間；陽台另外給，clamp 會看門開沒開、她在哪 */
+    bedStand: (pose, slot) => { const v = bedStandFor(pose, slot); return { x: v.x, z: v.z }; },   // 2026/12/27 床邊站位
     balcony: { x0: BALC_NAV.x0, x1: BALC_NAV.x1, z0: BALC_NAV.z0, z1: BALC_NAV.z1, door: { z0: BALC_NAV.c0, z1: BALC_NAV.c1 }, wallX: lx - 0.05, railX: xR, deckY, doorOpen: () => doorIsOpen(), panels: () => ({ front: SDOOR.front, back: SDOOR.back }), pushed: () => { const p = state.doorPushed; state.doorPushed = null; return p || null; } },
     clamp: (x, z) => clampTarget(x, z),
     rug: { x: 0.02, z: 0.55, r: 0.80 },

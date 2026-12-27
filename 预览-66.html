@@ -230,7 +230,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261227e';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261227f';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -244,8 +244,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261227e';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261227e';
+import { createRegistry } from './js/brain/actions.mjs?v=20261227f';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261227f';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -262,7 +262,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261227e';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261227f';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -849,6 +849,56 @@ R.register({
   run: (w, { level }) => {
     if (!window.__setDaylight || !window.__setDaylight(level)) return { ok: false, reason: 'unsupported' };
     return { ok: true, effect: '窗外的光調到第 ' + level + ' 段' };
+  },
+});
+
+/* 2026/12/27 天氣與光線時段（加融同意，只給莉歐拉用指令）：
+ *   weather {"type":"snow"} 下雪／{"type":"clear"} 晴天（原本窗外、沒有積雪）
+ *   light {"period":"dawn|morning|day|dusk|evening|night"}（寫 time 也收） 或 {"time":"1".."5"} 或 {"level":1..5}：固定光線時段；{"time":"real"} 光線回到跟現實時間
+ *   env {"mode":"real"}：光線一鍵回到現實（只讓光線重新跟台灣時間；天氣不動，維持最後設定的天氣）
+ * 狀態在 fullState().env，存進永久存檔的 env 欄位（不是 daylight）。 */
+R.register({
+  name: 'weather',
+  description: '換房間天氣：snow 下雪（雪後窗外＋陽台積雪）、clear 晴天（原本窗外、沒有積雪）。即時切換，不用重新整理。',
+  intent: '換天氣',
+  schema: { type: { type: 'text', max: 12 } },
+  run: (w, { type }) => {
+    const E = window.__ENV;
+    if (!E) return { ok: false, reason: 'unsupported', message: '天氣系統還沒準備好' };
+    const r = E.setWeather(type);
+    if (!r.ok) return { ok: false, reason: 'bad_arg', message: r.message };
+    const st = E.state();
+    return { ok: true, effect: '天氣換成 ' + st.weatherZh };
+  },
+});
+R.register({
+  name: 'light',
+  description: '固定光線時段：time 用 dawn 清晨、morning 早上、day 白天、dusk 黃昏、evening 晚上、night 深夜，或 1～5（1 最亮、5 最暗）；level 也可以給 1～5。time 給 real 就回到跟現實時間。',
+  intent: '換光線時段',
+  schema: { period: { type: 'text', max: 12, required: false }, level: { type: 'int', min: 1, max: 5, required: false } },   // 參數名不能叫 time（動作表把 time 當幾何量擋掉），但送 time 也收
+  run: (w, a) => {
+    const time = (a && a.period !== undefined && a.period !== null) ? a.period : (a ? a.time : undefined), level = a ? a.level : undefined;
+    const E = window.__ENV;
+    if (!E) return { ok: false, reason: 'unsupported', message: '光線系統還沒準備好' };
+    if ((time === undefined || time === null) && (level === undefined || level === null)) return { ok: false, reason: 'missing_arg', message: '要給 period（或 time）或 level' };
+    const r = E.setLight(time, level);
+    if (!r.ok) return { ok: false, reason: 'bad_arg', message: r.message };
+    const st = E.state();
+    return { ok: true, effect: '光線：' + st.lightZh + '（第 ' + st.level + ' 段）' };
+  },
+});
+R.register({
+  name: 'env',
+  description: '光線一鍵回到現實：env {"mode":"real"}，只讓光線重新跟著台灣時間；天氣不動，維持最後設定的天氣。不給參數只回報目前狀態。',
+  intent: '回到現實環境',
+  schema: { mode: { type: 'text', max: 12, required: false } },
+  run: (w, { mode }) => {
+    const E = window.__ENV;
+    if (!E) return { ok: false, reason: 'unsupported', message: '環境系統還沒準備好' };
+    if (mode === undefined || mode === null || mode === '') { const st = E.state(); return { ok: true, effect: '目前天氣 ' + st.weather + '、光線 ' + st.light }; }
+    if (String(mode).trim().toLowerCase() !== 'real') return { ok: false, reason: 'bad_arg', message: 'mode 只能是 real' };
+    E.real();
+    return { ok: true, effect: '光線回到現實：重新跟台灣時間（天氣不變：' + E.state().weatherZh + '）' };
   },
 });
 
@@ -1617,6 +1667,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           done.push('clothes:' + JSON.stringify(window.__CLOTHES.state()));
         }
         /* 2026/12/19 永久存檔：窗外光永遠照台灣時間，存檔裡就算有 daylight 也不套用（原本會套到下一個時間點） */
+        if (sn.env && typeof sn.env === 'object' && window.__ENV) { window.__ENV.apply(sn.env); done.push('env:' + JSON.stringify(window.__ENV.state())); }   // 2026/12/27 天氣與光線時段（獨立欄位 env，不經 daylight）
         if (sn.expr !== undefined) {   // 2026/12/19 永久存檔：表情（set_emotion）也存、也恢復；null = 沒有表情
           const okE = sn.expr === null || ['happy', 'angry', 'sad', 'relaxed', 'surprised'].includes(sn.expr);
           if (okE) { S.expr = sn.expr; done.push('expr:' + (sn.expr || 'none')); }
@@ -1675,6 +1726,8 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         expr: S.expr === undefined ? null : S.expr,   // 2026/12/19 永久存檔：表情
         gaze: !!S.gaze,   // 2026/12/21 視線追蹤開關（預設關）
         luluColors: window.__LULU_COLOR ? window.__LULU_COLOR.get() : (window.__LULU_COLORS ? { ...window.__LULU_COLORS } : undefined),   // 2026/12/21c 露露配色
+        env: window.__ENV ? (({ weather, light }) => ({ weather, light }))(window.__ENV.state()) : undefined,   // 2026/12/27 天氣與光線時段 {weather, light}
+        envNow: window.__ENV ? window.__ENV.state() : undefined,   // 2026/12/27 回報用：含目前實際段數（room-save 不存這個）
       };
     }
     window.__fullState = fullState;
