@@ -29,24 +29,24 @@ import { GESTURES as GEST, NEAREST, sample as gestSample } from '../brain/gestur
 import { READY } from '../brain/ready.mjs';
 
 /* 尺寸和家具规格在 js/room/spec.mjs：建模、走位、门的宽度用的是同一份数。 */
-import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261227h';
+import { B, SEAT, DESK_TOP, SIT_DROP, ROOM, ROOM_H0, WARD, ROOM_W0, SHIFT, ZC, ZC0, Z_FRONT, Z_FRONT0, FRONT_PUSH, STEP, ROOM_D0, CEIL, SWITCH, BALC, BED, DESK, CHAIR, DOOR, PHONE_STAND, BEDSIDE, BED_POINTS, BED_TOP as BED_TOP_SPEC } from './spec.mjs?v=20261228a';
 /* 手機（拿起來看／收回手機架）在 js/room/phone.mjs */
-import { createPhone, PHONE } from './phone.mjs?v=20261227h';
-import { createRomGuard } from './anim/rom.mjs?v=20261227h';   // 2026/12/20 人體關節可動角度（ROM）統一保護
+import { createPhone, PHONE } from './phone.mjs?v=20261228a';
+import { createRomGuard } from './anim/rom.mjs?v=20261228a';   // 2026/12/20 人體關節可動角度（ROM）統一保護
 let SNOW_MESHES = [];   // 2026/12/27 天氣切換：陽台積雪網格（建世界時收集）
-import { createOutsideView, SNOW_VIEW } from './outside.mjs?v=20261227h';   // 2026/12/15 r 落地窗外的風景
-import { createWallClock } from './wallclock.mjs?v=20261227h';
-import { createStrip } from './ledstrip.mjs?v=20261227h';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
+import { createOutsideView, SNOW_VIEW } from './outside.mjs?v=20261228a';   // 2026/12/15 r 落地窗外的風景
+import { createWallClock } from './wallclock.mjs?v=20261228a';
+import { createStrip } from './ledstrip.mjs?v=20261228a';   // 2026/12/16 l 地板一圈 RGB 燈條   // 2026/12/14 牆上掛鐘（貝母日月盤）
 
 /* 表现层在 js/room/perf.mjs：她"怎么动"。这里只把骨头和状态递给它。 */
-import { createPerf } from './perf.mjs?v=20261227h';
-import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261227h';   // 2026/12/15 za 制服（第二套衣服）
-import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261227h';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
+import { createPerf } from './perf.mjs?v=20261228a';
+import { createUniform, fixBody, tuneColliders } from './uniform.mjs?v=20261228a';   // 2026/12/15 za 制服（第二套衣服）
+import { BODY_SLIDERS, AUTHOR_FIT } from './body-sliders.mjs?v=20261228a';   // 2026/12/17l 身體滑桿：照買來 .blend 的範圍與預設值
 /* 动作插槽在 js/room/anim/：走路/呼吸/待机那套"每帧叠在姿势上的偏移"。
  * 以前是散在这个文件里的一堆赋值，走路只有平移、腿一动不动。
  * 现在换一套动作 = 换一个注册进去的 animator，屋子这侧一行都不改。 */
 import { createAnimatorSet } from './anim/index.mjs';
-import { procedural } from './anim/procedural.mjs?v=20261227h';   // 版本參數：待機動作改過，避免平板用到舊檔
+import { procedural } from './anim/procedural.mjs?v=20261228a';   // 版本參數：待機動作改過，避免平板用到舊檔
 import { clip as clipAnimator } from './anim/clip.mjs';
 /* 导入一个模型之前先弄清它能不能用（js/room/model-import.mjs）。
  * 判定逻辑是纯函数，所以"什么算能用"这件事在 node 里可测——
@@ -1677,7 +1677,7 @@ function plush(mat, earMat, sc, x, y, z, parent, faceZ){
     } catch (e) { return false; }
   }
   // 第一張先用原本的桌布，馬上有畫面；manifest 回來後換成幻燈片的 5 張
-  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261227h'; }
+  { const im = new Image(); im.onload = () => { if (!MS.imgs[0]) { MS.imgs[0] = im; MS.dirty = true; } }; im.src = 'assets/room/monitor-wallpaper.jpg?v=20261228a'; }
   msManifest();
   /* 2026/12/15 j：幻燈片圖仍是 16:9（1024×576，每日更新腳本不用改），螢幕變寬後用 cover（等比放大到蓋滿、上下裁掉），不會被拉扁 */
   function msCover(img, alpha){
@@ -1970,7 +1970,7 @@ const PEND_I = MAIN_LAMP.intensity;   // 原 2.85； 2026/12/16：天花板 2.05
    * 畫面是一張可以換的貼圖：FRAME_FILES 是每個框固定的檔案路徑，把照片／圖片用同樣的檔名丟進 assets/room/frames/ 就換掉了
    * （任何比例都行，會自動置中裁切鋪滿畫面；載入失敗就用程式畫的備用圖）。現在放的是原本那兩張小畫的 2 倍解析度版本。 */
   const FRAME_FILES = ['assets/room/frames/frame-left.jpg', 'assets/room/frames/frame-right.jpg'];
-  const FRAME_VER = '?v=20261227h';
+  const FRAME_VER = '?v=20261228a';
   const FRAME_BOT = 1.28;                       // 框底邊離地（擱板在 1.05，上面留 約 0.2 公尺）
   function frame(x, y, w, h, tex, mat, file){
     const grp = new THREE.Group();
@@ -3604,7 +3604,8 @@ function openWho(){
         return;
       }
       box.classList.remove('on');
-      loadChar(asAvatar(c, m));
+      if(window.__switchChar && ['shiromoji', 'kuromoji', 'milkylulu'].includes(c.id)) window.__switchChar(c.id, m.id);   // 2026/12/28a 面板換人也各自回到自己的位置姿勢
+      else loadChar(asAvatar(c, m));
     };
     list.appendChild(row);
   });
@@ -4354,8 +4355,60 @@ function fitCamera(){
 fitCamera();
 addEventListener('resize', fitCamera);
 
+/* 2026/12/28a 每個角色各自記住自己最後的位置、姿勢、面向（加融 00:19：「每個人物是每個人物自己的，跟線上遊戲一樣」）。
+ * 格式 { 角色id: { x, z, facing, pose, furniture, bedSlot } }，由 fullState().charSpots 進存檔；快照套用時由 预览-66.html 放回。
+ * 換人前先記目前角色，換好後新角色回到自己那格；沒記過的角色站到地毯中間（spec 的地毯中心 0.02, 0.55），不會卡進家具。 */
+const SPOT_MEM = (window.__CHAR_SPOT_MEM ||= {});
+const SPOT_HOME = { x: 0.02, z: 0.55, facing: 0, pose: 'stand', furniture: null, bedSlot: null };   // 地毯中間
+const SPOT_POSES = ['stand', 'sit', 'desk', 'lie', 'sit_bed'];
+const SPOT_FURN = { desk: 'desk', sit: 'chair', lie: 'bed', sit_bed: 'bed' };
+function spotWho(id){
+  id = id || (CHAR && (CHAR.characterId || CHAR.id)) || null;
+  if(!id || id === 'local' || id === 'liora') return id ? 'shiromoji' : null;
+  if(id === 'milkylulu_mint' || id === 'milkylulu_orange') return 'milkylulu';
+  return id;
+}
+function spotClean(s){
+  if(!s || typeof s !== 'object' || typeof s.x !== 'number' || typeof s.z !== 'number' || !isFinite(s.x) || !isFinite(s.z)) return null;
+  const pose = SPOT_POSES.includes(s.pose) ? s.pose : 'stand';
+  return { x: +s.x.toFixed(3), z: +s.z.toFixed(3), facing: typeof s.facing === 'number' && isFinite(s.facing) ? +s.facing.toFixed(4) : 0,
+    pose, furniture: SPOT_FURN[pose] || null, bedSlot: (pose === 'lie' || pose === 'sit_bed') && typeof s.bedSlot === 'string' ? s.bedSlot : null };
+}
+function spotCapture(){
+  const S = state;
+  if(!S || !S.pos) return null;
+  if(S.walking || S.pending || S.poseName === 'walking') return undefined;   // 走到一半不記，保留最後站穩的那格
+  return spotClean({ x: S.pos.x, z: S.pos.z, facing: S.facing, pose: S.poseName, bedSlot: S.bedSlot });
+}
+function spotRemember(id){
+  if(!window.__CHAR_SPOTS_LIVE) return;   // 開頁存檔還沒套好之前不記（那時的位置是開頁預設，不是誰最後的樣子）
+  const who = spotWho(id); if(!who) return;
+  const c = spotCapture(); if(c) SPOT_MEM[who] = c;
+}
+function spotApply(sp){
+  const S = state;
+  S.pending = null; S.walking = false; S.via = null;
+  if(S.poseName !== 'stand') applyPose('stand');
+  if(sp.pose !== 'stand') applyPose(sp.pose, sp.bedSlot ? { slot: sp.bedSlot } : {});
+  const fu = (window.__FURN || []).find(f => f.userData && f.userData.action === sp.pose);
+  if(sp.pose !== 'stand' && fu) S.faceWant = S.facing = fu.userData.face || 0;
+  if(typeof sp.facing === 'number') S.faceWant = S.facing = sp.facing;
+  S.pos.set(sp.x, 0, sp.z); S.want.copy(S.pos);
+  window.__poke && window.__poke();
+}
+window.__CHAR_SPOTS = {
+  all(){ spotRemember(); return JSON.parse(JSON.stringify(SPOT_MEM)); },
+  put(m){   // 逐角色合併：這份沒帶到的角色沿用已記住的
+    if(!m || typeof m !== 'object') return;
+    for(const [k, v] of Object.entries(m)){ const c = spotClean(v); if(c) SPOT_MEM[spotWho(k)] = c; }
+  },
+  get: who => SPOT_MEM[spotWho(who)] ? { ...SPOT_MEM[spotWho(who)] } : null,
+  remember: spotRemember,
+  home: { ...SPOT_HOME },
+};
+
 /* 2026/12/16 p 遠端換人 switch_char：跟按換人面板那一列一樣，可指定 avatarModel id；位置保留 */
-window.__switchChar = (id, avatarId) => new Promise(resolve => {
+window.__switchChar = (id, avatarId, opts) => new Promise(resolve => {
   const go = reg => {
     REG = reg; window.__REG = reg;
     const arr = reg?.characters || [];
@@ -4369,6 +4422,8 @@ window.__switchChar = (id, avatarId) => new Promise(resolve => {
     } else m = pickAvatar(c, 'room');
     if(!m) return resolve({ ok:false, reason:'unsupported', message: c.name + ' 沒有能進房間的身體' });
     const S = state, keep = { x: S.pos.x, z: S.pos.z, facing: S.facing, faceWant: S.faceWant };
+    const fromWho = spotWho();
+    spotRemember(fromWho);   // 2026/12/28a 先把目前角色最後的位置姿勢記進它自己那格
     const seq = window.__charLoadedSeq || 0;
     window.__charLoadErr = null;
     loadChar(asAvatar(c, m));
@@ -4378,7 +4433,15 @@ window.__switchChar = (id, avatarId) => new Promise(resolve => {
         clearInterval(iv);
         S.pos.set(keep.x, 0, keep.z); S.want.copy(S.pos); S.facing = keep.facing; S.faceWant = keep.faceWant;
         if(window.__charLoadErr) return resolve({ ok:false, reason:'load_failed', message:'載入失敗：' + window.__charLoadErr });
-        resolve({ ok:true, character: CHAR.characterId, avatar: CHAR.avatarId, file: CHAR.file });
+        /* 2026/12/28a 新角色回到自己最後的位置姿勢；沒記過就站到地毯中間。opts.keepSpot：快照套用時由快照自己擺，這裡不動 */
+        let spot = 'keep';
+        const toWho = spotWho();
+        if(!(opts && opts.keepSpot) && window.__CHAR_SPOTS_LIVE && toWho !== fromWho){
+          const mine = SPOT_MEM[toWho];
+          try { spotApply(mine ? { ...mine } : { ...SPOT_HOME }); spot = mine ? 'own' : 'home'; }
+          catch(e){ console.warn('[charSpots] 恢復位置失敗：' + e.message); }
+        } else if(toWho === fromWho) spot = 'same';
+        resolve({ ok:true, character: CHAR.characterId, avatar: CHAR.avatarId, file: CHAR.file, spot });
       } else if(performance.now() - t0 > 60000){ clearInterval(iv); resolve({ ok:false, reason:'timeout', message:'換人載入超過 60 秒' }); }
     }, 100);
   };

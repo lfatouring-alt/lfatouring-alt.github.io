@@ -230,7 +230,7 @@ if (new URLSearchParams(location.search).get('grade') === '1') { document.docume
 <script type="module">
 /* 3D 那一整套在 js/room/world.mjs（场景、房间、她、互动、表现、每帧）。
  * 这里只负责把世界装起来；它装完会把 scene/room/char/interact/perf 五块打勾。 */
-import { buildWorld } from './js/room/world.mjs?v=20261227h';   // 版本參數：避免平板沿用快取的舊檔
+import { buildWorld } from './js/room/world.mjs?v=20261228a';   // 版本參數：避免平板沿用快取的舊檔
 buildWorld();
 </script>
 <script type="module">
@@ -244,8 +244,8 @@ buildWorld();
  *   __WAKE()                              没人说话时走一次（没有待办就不花钱）
  *   __RAISE('unseen','lamp:1','灯自己灭了一下',['go_to'])   往队列里放一件事
  */
-import { createRegistry } from './js/brain/actions.mjs?v=20261227h';   // 版本參數：座標動作要放行 x、z
-import { attachRoom } from './js/brain/room-bridge.mjs?v=20261227h';
+import { createRegistry } from './js/brain/actions.mjs?v=20261228a';   // 版本參數：座標動作要放行 x、z
+import { attachRoom } from './js/brain/room-bridge.mjs?v=20261228a';
 import { createMemory } from './js/brain/memory.mjs';
 import { createInitiative } from './js/brain/initiative.mjs';
 import { createLoop } from './js/brain/loop.mjs';
@@ -262,7 +262,7 @@ import { createChatIn } from './js/brain/chat-in.mjs';
 import { startHeartbeat } from './js/brain/heartbeat.mjs';
 import { createLiveSay, splitScript, stripScript } from './js/brain/say-stream.mjs';
 import { createSseDecoder } from './js/brain/sse.mjs';
-import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261227h';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
+import { startRelay, relayReport, fetchSavedState } from './js/relay.mjs?v=20261228a';   // 2026/12/19 永久存檔：fetchSavedState 讀網站上簽名的 room-save.json   // 2026/12/15 zh 傳送與回報   // 静态站用：动作从 ntfy 进来
 import { createVoice } from './js/brain/voice.mjs';
 import { createHearing } from './js/brain/hearing.mjs';
 import { loadActivities } from './js/brain/world-content.mjs';
@@ -1587,13 +1587,20 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           const cur = window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id || null) : null;
           const curId = (!cur || cur === 'local' || cur === 'liora') ? 'shiromoji' : cur;   // 2026/12/18a ?vrm= 直接載入時 id 是 local，預設就是白
           if (curId !== sn.character) {
-            const r = await window.__switchChar(sn.character, typeof sn.avatar === 'string' && sn.avatar ? sn.avatar : null);
+            const r = await window.__switchChar(sn.character, typeof sn.avatar === 'string' && sn.avatar ? sn.avatar : null, { keepSpot: true });   // 2026/12/28a 快照換人：位置姿勢由下面的快照內容擺，不套角色自己那格
             done.push('character:' + sn.character + (r && r.ok ? '' : '(未成)'));
           } else done.push('character:' + sn.character);
         }
         for (let i = 0; i < 100 && !(window.__ANIM && window.__ANIM()); i++) await new Promise(r => setTimeout(r, 100));
         const S = window.__state;
         const sleep = ms => new Promise(r => setTimeout(r, ms));
+        /* 2026/12/28a 每個角色自己的位置姿勢 charSpots：逐角色合併；舊存檔沒有 charSpots 時，把舊的 x/z/pose 當成當下角色的紀錄 */
+        if (window.__CHAR_SPOTS) {
+          if (sn.charSpots && typeof sn.charSpots === 'object') window.__CHAR_SPOTS.put(sn.charSpots);
+          const snapWho = typeof sn.character === 'string' ? sn.character : (window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id) : null);
+          if (snapWho && typeof sn.x === 'number' && typeof sn.z === 'number') window.__CHAR_SPOTS.put({ [snapWho]: { x: sn.x, z: sn.z, facing: sn.facing, pose: sn.pose, bedSlot: sn.bedSlot } });   // 當下角色以存檔頂層的 x/z/pose 為準
+          done.push('charSpots:' + JSON.stringify(sn.charSpots || null));
+        }
         /* 2026/12/21i 先恢復分層與身材（避免 pose 算貼床／坐床邊高度時量到還沒藏掉的裙擺或外套） */
         if (sn.layers && typeof sn.layers === 'object') {   // 2026/12/17k 分層記憶：{角色: {部件: true|false}}，換人或重載後照記住的
           window.__LAYER_SNAP = sn.layers;
@@ -1685,10 +1692,11 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         }
         window.__poke && window.__poke();
         percept.observe(worldSnap(), { by: 'none' });     // 重新立基线：这是开机摆放，不是"灯刚被关掉"
+        window.__CHAR_SPOTS_LIVE = true;   // 2026/12/28a 存檔套好了，之後換人才開始記各自的位置
         window.__SNAPSHOT_APPLIED = { id: m.id, from, t: m.t, done };
         console.log('[snapshot] 套用（' + from + '）：' + done.join(' '));
       } catch (err) {
-        console.warn('[snapshot] 套用失敗（保留目前樣子，不重設成預設）：' + ((err && err.message) || err)); window.__SNAPSHOT_FAILED = { id: m && m.id, from, error: String((err && err.message) || err) };
+        console.warn('[snapshot] 套用失敗（保留目前樣子，不重設成預設）：' + ((err && err.message) || err)); window.__SNAPSHOT_FAILED = { id: m && m.id, from, error: String((err && err.message) || err) }; window.__CHAR_SPOTS_LIVE = true;
       }
     }
     /* ---- 2026/12/15 zh 傳送與回報（加融 21:36 定案）----
@@ -1721,6 +1729,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
         bedSlot: S.bedSlot || null,   // 2026/12/21g 床上接點
         character: window.__CHAR ? (window.__CHAR.characterId || window.__CHAR.id || null) : null, avatar: window.__CHAR ? (window.__CHAR.avatarId || null) : null,
         layers: window.__LAYERS_MEM ? window.__LAYERS_MEM.all() : (window.__LAYER_SNAP || undefined),   // 2026/12/17k 分層記憶
+        charSpots: window.__CHAR_SPOTS ? window.__CHAR_SPOTS.all() : undefined,   // 2026/12/28a 每個角色自己最後的位置姿勢
         body: window.__BODY_MEM_API ? window.__BODY_MEM_API.all() : (window.__BODY_SNAP || undefined),   // 2026/12/17l 身體滑桿記憶
         near: window.__near ? ((window.__near() || {}).label || null) : null,
         expr: S.expr === undefined ? null : S.expr,   // 2026/12/19 永久存檔：表情
@@ -1788,7 +1797,7 @@ READY.mark('ui', { form: !!form, box: !!box, btn: !!btn, mic: hearing.status().s
           if (better(lm, m)) { m = lm; from = 'local'; }
           else if (revOf(m) <= locRev && (loc.t || 0) > (m.t || 0)) { m = lm; from = 'local'; }
         }
-        if (!m) { canSave = true; bootApplied = true; console.log('[snapshot] 開頁沒有任何存檔可用，保持開頁原本的樣子'); return; }
+        if (!m) { canSave = true; bootApplied = true; window.__CHAR_SPOTS_LIVE = true; console.log('[snapshot] 開頁沒有任何存檔可用，保持開頁原本的樣子'); return; }
         bootApplied = true;
         if (from === 'local' && loc && !Number.isInteger(sn0Rev(m))) window.__SAVE_REV = Math.max(Number.isInteger(loc.rev) ? loc.rev : 0, Number.isInteger(loc.synced) ? loc.synced : 0);   // 2026/12/20 本機存檔沒帶 rev 時沿用它記下的 rev
         console.log('[snapshot] 開頁選用 ' + from + '（rev ' + revOf(m) + '）');
