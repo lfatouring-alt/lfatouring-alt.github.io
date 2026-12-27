@@ -18,7 +18,7 @@
  *
  * 想回到舊的白板天空：world.mjs 把 OUTSIDE_VIEW 改成 false。
  *
- * 2026/12/16 v=20261227f（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
+ * 2026/12/16 v=20261227g（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
  *   換成一整張 180 度的全景（pano-day／dusk／night.jpg 2560×1440、pano-mask.png 1280×720，三張對位好），
  *   從前面（+z）往後牆（−z）一路變化：山脈 → 稻田小河 → 隔壁村子屋頂和檳榔樹 → 山尾接海岸漁村 → 大海和防波堤。
  *   視點只有二樓高：海平線就在眼睛高度（el = 0），近處屋頂、樹就在陽台外面。
@@ -251,7 +251,7 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     uWin: { value: new THREE.Vector4(win.z0 - 0.03, win.z1 + 0.03, win.y0 - 0.03, win.y1 + 0.02) },
     uWinX: { value: win.x },
     uA0: { value: OUTSIDE.centerAzDeg * rad }, uHalfTan: { value: OUTSIDE.halfTan }, uHorizonV: { value: OUTSIDE.horizonV },
-    uCloud: { value: 0.82 },
+    uCloud: { value: 0.25 },   // 2026/12/27g 程式雲大幅減弱，讓全景裡的分層雲看得到
     uAzSpan: { value: OUTSIDE.azSpanDeg * rad }, uVSpan: { value: OUTSIDE.vSpanDeg * rad },
     uElTop: { value: (1 - OUTSIDE.horizonV) * OUTSIDE.vSpanDeg * rad },
     uZDay: { value: SNOW_VIEW ? new THREE.Vector3(0.66, 0.72, 0.79) : new THREE.Vector3(0.30, 0.53, 0.87) }, uZDusk: { value: SNOW_VIEW ? new THREE.Vector3(0.36, 0.37, 0.47) : new THREE.Vector3(0.0, 0.21, 0.37) }, uZNight: { value: SNOW_VIEW ? new THREE.Vector3(0.015, 0.045, 0.11) : new THREE.Vector3(0.0, 0.018, 0.095) },   // 2026/12/27 雪天：天頂改冷灰
@@ -277,7 +277,7 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     return dirAt(az, el);
   }
   const api = {
-    mesh, uniforms: U, hourOverride: null, cloud: 0.82,
+    mesh, uniforms: U, hourOverride: null, cloud: 0.25,
     /* 2026/12/27 天氣切換：on=true 雪後全景＋冷灰天頂，false 原本全景＋原本天頂 */
     setSnow(on){
       on = !!on;
