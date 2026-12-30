@@ -300,6 +300,33 @@ export function attachRoom(win, { registry } = {}) {
   /* ---- 六个动作。参数里没有一个是"怎么动"，全是"对谁、做什么" ---- */
   const railText = it => '原燈' + (it.on ? '開' : '關') + '、RGB' + (it.rgbCtl.on() ? '開' : '關') + '（' + it.rgbCtl.zh(it.rgbCtl.color()) + '）';   // 2026/12/16 k
 
+  function fwControl(power, style, switchOnly = false){
+    const O = win.__REF && win.__REF.outside, FW = O && O.fireworks, P = win.__phone;
+    if (!FW || !FW.setOn) return { ok: false, reason: 'unsupported', by: 'room', message: '煙火還沒準備好' };
+    if (!P || !P.holding || !P.holding()) return { ok: false, reason: 'need_phone', by: 'room', message: '要先拿著手機（look_phone）才能用 App 開關煙火' };
+    power = power ?? undefined; style = style ?? undefined;
+    if (power !== undefined && power !== 'on' && power !== 'off') return { ok: false, reason: 'bad_enum', by: 'her', message: 'power 只能是 on 或 off' };
+    if (style !== undefined && !['實拍', '粒子', 'real', 'particle'].includes(style)) return { ok: false, reason: 'bad_enum', by: 'her', message: '煙火款式只能是實拍或粒子' };
+    if (P.raised && P.raised() === false) P.setRaised(true);
+    const styleOnly = switchOnly || (power === undefined && style !== undefined);
+    const fail = r => ({ ok: false, reason: r.reason || 'failed', by: 'room', message: r.message || '煙火還沒準備好' });
+    let r;
+    if (power === 'off') {
+      r = FW.setOn(false);
+      if (r && r.ok === false) return fail(r);
+    }
+    if (switchOnly || style !== undefined) {
+      r = FW.setStyle(style);
+      if (r && r.ok === false) return fail(r);
+    }
+    if (!styleOnly && power !== 'off') {
+      r = FW.setOn(power !== undefined ? power === 'on' : !FW.on());
+      if (r && r.ok === false) return fail(r);
+    }
+    try { P.showApp && P.showApp(FW.appTexture(), 12000); } catch {}
+    return { ok: true, effect: '用手機 App 調好：' + (styleOnly ? '換成' + FW.style() + '煙火' + FW.dayText() : FW.text()) };
+  }
+
   const defs = [
     {
       name: 'go_to',
@@ -474,6 +501,28 @@ export function attachRoom(win, { registry } = {}) {
         try { P.showApp && P.showApp(S.appTexture(), 12000); } catch {}
         return { ok: true, effect: '用手機 App 調好燈條：' + S.text() };
       },
+    },
+    {
+      /* 2026/12/30 窗外遠山腳煙火：用手機 App 開關和換款，做法跟地板燈條 set_strip 一樣。要先拿著手機（look_phone，手機 held），沒拿回 need_phone；拿著但放低就先舉起來看。
+       * power on：一直放（無限循環），直到關；off：關。style：實拍（預設）或粒子。只給 style 不改開關；兩個都不給就切換開關。
+       * 只在夜裡看得到；白天打開會保持開啟，天黑才出現。不寫進存檔。App 畫面會在她手機螢幕上顯示 12 秒。 */
+      name: 'set_fireworks',
+      description: '用手機 App 開關窗外遠山腳的煙火並換款：power on 開（一直放到關掉為止）、off 關；style 實拍（real）或粒子（particle），預設實拍。要先拿著手機。煙火只在夜裡看得到。',
+      intent: '放煙火',
+      schema: {
+        power: { type: 'enum', values: ['on', 'off'], required: false },
+        style: { type: 'enum', values: ['實拍', '粒子', 'real', 'particle'], required: false },
+      },
+      run: (w, { power, style } = {}) => fwControl(power, style, false),
+    },
+    {
+      name: 'switch_fireworks_style',
+      description: '用手機 App 換窗外煙火款式：style 實拍（real）或粒子（particle）；不給就換到另一款。不改開關，要先拿著手機。',
+      intent: '換煙火款式',
+      schema: {
+        style: { type: 'enum', values: ['實拍', '粒子', 'real', 'particle'], required: false },
+      },
+      run: (w, { style } = {}) => fwControl(undefined, style, true),
     },
     {
       /* 2026/12/21g 床五點接點：lie {"slot":"left|right"}（不給＝中線，原本行為）；sit_bed {"slot":"left|right|foot"}（不給＝床尾）。

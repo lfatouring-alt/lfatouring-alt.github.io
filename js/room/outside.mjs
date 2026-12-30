@@ -18,7 +18,7 @@
  *
  * 想回到舊的白板天空：world.mjs 把 OUTSIDE_VIEW 改成 false。
  *
- * 2026/12/16 v=20261228c（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
+ * 2026/12/16 v=20261230a（加融：陽台出去 180 度都要有風景、高度要像二三樓的房子）：
  *   換成一整張 180 度的全景（pano-day／dusk／night.jpg 2560×1440、pano-mask.png 1280×720，三張對位好），
  *   從前面（+z）往後牆（−z）一路變化：山脈 → 稻田小河 → 隔壁村子屋頂和檳榔樹 → 山尾接海岸漁村 → 大海和防波堤。
  *   視點只有二樓高：海平線就在眼睛高度（el = 0），近處屋頂、樹就在陽台外面。
@@ -28,6 +28,8 @@
  *   舊的 sky-*.jpg、mask.png 留著沒用（回復用）。
  */
 import * as THREE from '../../vendor/three/three.module.js';
+import { createFireworksVideo, FW_GLSL_UNIFORMS, FW_GLSL_APPLY } from './fireworks-video.mjs';   // 2026/12/30 實拍煙火
+import { createFireworks, mulberry32 } from './fireworks.mjs?v=20261230a';   // 2026/12/30 遠山腳煙火（手動才放）
 
 /* 這組數字都是「相對窗」的，明天房間加大、窗移位，只要改 world.mjs 傳進來的窗範圍就好。 */
 export const OUTSIDE = {
@@ -68,6 +70,9 @@ uniform float uCloud;
 uniform float uAzSpan, uVSpan, uElTop;
 uniform vec3  uZDay, uZDusk, uZNight;   // 天頂色（照片頂端以上漸變過去）
 uniform vec3  uBoxMin, uBoxMax;         // 房子盒子（視線會進去的就不畫）
+uniform sampler2D tFW;       // 2026/12/30 煙火：離屏畫好的 1280x720（線性、已乘 alpha）
+uniform float uFWOn;         // 煙火顯示中 = 1，其他時候 0
+` + FW_GLSL_UNIFORMS + `
 
 const float PI = 3.14159265;
 
@@ -219,6 +224,22 @@ void main(){
     col *= 1.0 + (tw - 1.0) * lightsM * clamp(wNightish, 0.0, 1.0);
   }
 
+  // ---- 2026/12/30 遠山腳煙火（手動 play 才有；只有夜裡看得到，跟著夜的權重 uW.z） ----
+  // 試看頁的範圍：4096x2304 全景從左上 (0, 288) 起的 1792x1008，畫成 1280x720。
+  // 全景座標 uv：x 由左到右，y 由下到上（貼圖 flipY）。煙火畫布 y 向下，畫進 render target 後貼圖 v 向上。
+  if(uFWOn > 0.0 && uW.z > 0.0){
+    float fpx = uv.x * 4096.0;
+    float fpy = (1.0 - uv.y) * 2304.0;
+    if(fpx >= 0.0 && fpx <= 1792.0 && fpy >= 288.0 && fpy <= 1296.0){
+      vec2 fuv = vec2(fpx / 1792.0, 1.0 - (fpy - 288.0) / 1008.0);
+      vec3 fc = texture2D(tFW, fuv).rgb;
+      // 煙火是自訂 ShaderMaterial，three 不會替它做輸出色彩轉換：試看頁畫到畫布、這裡畫到 render target，存的都是同一組線性值。
+      // 所以直接相加，顏色就跟試看 v5 一樣（全景那邊也是直接輸出，不經過色調映射）。
+      col += fc * uW.z * uFWOn;
+    }
+  }
+
+` + FW_GLSL_APPLY + `
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -256,6 +277,8 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     uElTop: { value: (1 - OUTSIDE.horizonV) * OUTSIDE.vSpanDeg * rad },
     uZDay: { value: SNOW_VIEW ? new THREE.Vector3(0.66, 0.72, 0.79) : new THREE.Vector3(0.30, 0.53, 0.87) }, uZDusk: { value: SNOW_VIEW ? new THREE.Vector3(0.36, 0.37, 0.47) : new THREE.Vector3(0.0, 0.21, 0.37) }, uZNight: { value: SNOW_VIEW ? new THREE.Vector3(0.015, 0.045, 0.11) : new THREE.Vector3(0.0, 0.018, 0.095) },   // 2026/12/27 雪天：天頂改冷灰
     uBoxMin: { value: new THREE.Vector3(B.x0, -50, B.z0) }, uBoxMax: { value: new THREE.Vector3(B.x1, B.y1, B.z1) },
+    tFW: { value: null }, uFWOn: { value: 0 },
+    tFw: { value: null }, uFwOn: { value: 0 }, uFwRect: { value: new THREE.Vector4() },   // 2026/12/30 煙火：第一次播放前沒有貼圖、也不顯示
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, fog: false, toneMapped: false, depthWrite: true });
   const zc = (win.z0 + win.z1) / 2;
@@ -276,8 +299,274 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     const el = peak * Math.pow(Math.max(Math.sin(Math.PI * f), 0), 0.6);
     return dirAt(az, el);
   }
+  /* ================= 2026/12/30 遠山腳煙火（加融核准的粒子試看 v5） =================
+   * 手動才放：window.__REF.outside.fireworks.play(seed?) / .stop() / .seek(t)。
+   * 第一次 play／seek 才建立（render=0 的腦頁面完全不建立）；平常不模擬、不離屏畫、不配置任何東西。
+   * 煙火用自己的平面鏡頭離屏畫到 1280x720 render target，再由上面的著色器貼回全景的同一個範圍，所以在無限遠、任何角度都對得上。
+   * 播放中每一幀都要求重畫（有變化才畫的模式也會一直更新），結束或 stop 之後就停。 */
+  const FW_NO_RENDER = new URLSearchParams(location.search).get('render') === '0';
+  const FW_SEED = 20261230;
+  const FW_STEP = 1 / 30;
+  let fw = null;          // { sim, rt, seed, inf, mode: 'play'|'seek'|'loop'|'fade'|'idle', t, acc }
+  let fwStyle = '實拍';   // 預設實拍
+  let fwOn = false;       // 手機 App 的開關（無限模式）；開著時就算白天也照跑，夜裡才看得到
+  const fwKick = (n = 3) => { try { window.__requestRender && window.__requestRender(n); } catch {} };
+  function fwNewSim(seed, inf){
+    return createFireworks({ rng: mulberry32(seed), seed, infinite: !!inf });
+  }
+  function fwEnsure(seed, inf = false){
+    if (FW_NO_RENDER) return null;
+    const renderer = window.__renderer;
+    if (!renderer) return null;
+    if (fw && fw.seed === seed && fw.inf === !!inf) return fw;
+    if (fw) { fw.sim.dispose(); }
+    const sim = fwNewSim(seed, inf);
+    let rt = fw ? fw.rt : null;
+    if (!rt) {
+      rt = new THREE.WebGLRenderTarget(1280, 720, { samples: 4, depthBuffer: true, stencilBuffer: false });
+      rt.texture.minFilter = THREE.LinearFilter; rt.texture.magFilter = THREE.LinearFilter;
+      rt.texture.generateMipmaps = false;
+      rt.texture.wrapS = rt.texture.wrapT = THREE.ClampToEdgeWrapping;
+    }
+    fw = { sim, rt, seed, inf: !!inf, mode: 'idle', t: 0, acc: 0 };
+    U.tFW.value = rt.texture;
+    return fw;
+  }
+  function fwDraw(){
+    const renderer = window.__renderer;
+    const prevRT = renderer.getRenderTarget();
+    const prevColor = renderer.getClearColor(new THREE.Color());
+    const prevAlpha = renderer.getClearAlpha();
+    const prevAutoClear = renderer.autoClear;
+    renderer.setRenderTarget(fw.rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.autoClear = true;
+    renderer.clear(true, true, false);
+    fw.sim.render(renderer);
+    renderer.setRenderTarget(prevRT);
+    renderer.setClearColor(prevColor, prevAlpha);
+    renderer.autoClear = prevAutoClear;
+  }
+  function fwFinished(){
+    const sch = fw.sim.schedule;
+    const last = sch.length ? sch[sch.length - 1].t : 0;
+    return fw.sim.time > last + 1.3 + 2.8 && fw.sim.aliveCount === 0;
+  }
+  function fwSteps(dt){
+    fw.acc += Math.min(Math.max(dt, 0), 0.1);
+    let n = 0;
+    while (fw.acc >= FW_STEP - 1e-9 && n < 6) { fw.sim.step(FW_STEP); fw.acc -= FW_STEP; n++; }
+    if (fw.acc > FW_STEP * 6) fw.acc = 0;
+    fw.t = fw.sim.time - 1.0;
+  }
+  function fwTick(dt){
+    if (!fw || fw.mode === 'idle') return;
+    if (fw.mode === 'loop' || fw.mode === 'fade') {
+      fwSteps(dt);
+      if (fw.mode === 'fade' && fw.sim.aliveCount === 0 && fw.sim.shellCount === 0) { fw.mode = 'idle'; U.uFWOn.value = 0; fwKick(3); return; }
+      fwDraw();
+      U.uFWOn.value = 1;
+      fwKick(2);
+      return;
+    }
+    if (fw.mode === 'play') {
+      fw.acc += Math.min(Math.max(dt, 0), 0.1);
+      let n = 0;
+      while (fw.acc >= FW_STEP - 1e-9 && n < 6) { fw.sim.step(FW_STEP); fw.acc -= FW_STEP; n++; }
+      if (fw.acc > FW_STEP * 6) fw.acc = 0;
+      fw.t = fw.sim.time - 1.0;
+      if (fwFinished()) { fwStop(); return; }
+    }
+    fwDraw();
+    U.uFWOn.value = 1;
+    if (fw.mode === 'play') fwKick(2);
+  }
+  function fwStop(){
+    if (!fw) return;
+    fw.mode = 'idle';
+    fwOn = false;
+    U.uFWOn.value = 0;
+    fwKick(3);
+  }
+  const fireworks = {
+    play(seed){
+      const sd = (seed === undefined || seed === null || !Number.isFinite(Number(seed))) ? FW_SEED : Number(seed) >>> 0;
+      const f = fwEnsure(sd, false);
+      if (!f) return { ok: false, reason: FW_NO_RENDER ? 'render_off' : 'not_ready' };
+      fwOn = false;
+      if (f.mode !== 'idle' || f.sim.time > 1.0 + 1e-9) { f.sim.dispose(); f.sim = fwNewSim(sd, false); }
+      f.mode = 'play'; f.acc = 0; f.t = 0;
+      fwKick(4);
+      return { ok: true, seed: sd };
+    },
+    stop(){ fwStop(); return { ok: true }; },
+    /* t = 試看影片的秒數（第 f 格 = f/30 秒）；以 1/30 秒一步模擬到 t，之後停在那一格直到 play 或 stop */
+    seek(t){
+      t = Math.max(0, Number(t) || 0);
+      const f = fwEnsure(fw && !fw.inf ? fw.seed : FW_SEED, false);
+      if (!f) return { ok: false, reason: FW_NO_RENDER ? 'render_off' : 'not_ready' };
+      fwOn = false;
+      if (f.sim.time > 1.0 + t + 1e-9 || f.mode !== 'seek') {
+        f.sim.dispose();
+        f.sim = fwNewSim(f.seed, false);
+      }
+      const target = 1.0 + t;
+      while (f.sim.time + FW_STEP <= target + 1e-9) f.sim.step(FW_STEP);
+      f.mode = 'seek'; f.t = t; f.acc = 0;
+      fwDraw();
+      U.uFWOn.value = 1;
+      fwKick(3);
+      return { ok: true, t, time: f.sim.time };
+    },
+    state(){ return fw ? { mode: fw.mode, t: +fw.t.toFixed(3), time: +fw.sim.time.toFixed(3), seed: fw.seed, alive: fw.sim.aliveCount, on: U.uFWOn.value, appOn: fwOn, night: U.uW.value.z } : { mode: 'none', created: false, appOn: fwOn, night: U.uW.value.z }; },
+
+    /* ---- 手機 App 開關（跟地板燈條同一個做法，room-bridge 的 set_fireworks 呼叫） ---- */
+    on(){ return fwOn; },
+    setOn(v){
+      v = !!v;
+      if (FW_NO_RENDER) { fwOn = v; return { ok: true, on: fwOn, render: false }; }
+      if (v) {
+        if (fwOn && fw && fw.mode === 'loop') return { ok: true, on: true };
+        const f = fwEnsure(FW_SEED, true);
+        if (!f) return { ok: false, reason: 'not_ready' };
+        if (f.mode !== 'fade') { f.sim.dispose(); f.sim = fwNewSim(FW_SEED, true); }
+        else f.sim.setLaunching(true);      // 還在淡出就重新打開：接著放
+        fwOn = true; f.mode = 'loop'; f.acc = 0;
+        fwKick(4);
+      } else {
+        fwOn = false;
+        if (fw && fw.mode === 'loop') { fw.sim.setLaunching(false); fw.mode = 'fade'; fwKick(4); }   // 不再發射，讓已炸開的淡掉
+        else if (fw && (fw.mode === 'play' || fw.mode === 'seek')) { fw.mode = 'idle'; U.uFWOn.value = 0; fwKick(3); }
+      }
+      fwAppDraw();
+      return { ok: true, on: fwOn };
+    },
+    text(){ return '窗外煙火' + (fwOn ? '開' : '關') + (fwOn && U.uW.value.z < 0.5 ? '（現在是白天，天黑才看得到）' : ''); },
+    appTexture(){ fwAppDraw(); return fwAppTex; },
+  };
+
+  /* 手機 App 畫面：跟燈條 App 同一種樣式（360x772、深色底、右上開關） */
+  let fwAppCv = null, fwAppTex = null;
+  function fwRR(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function fwAppDraw(){
+    if (FW_NO_RENDER) return;
+    if (!fwAppCv) {
+      fwAppCv = document.createElement('canvas'); fwAppCv.width = 360; fwAppCv.height = 772;
+      fwAppTex = new THREE.CanvasTexture(fwAppCv); fwAppTex.colorSpace = THREE.SRGBColorSpace; fwAppTex.anisotropy = 4;
+    }
+    const cv = fwAppCv, g = cv.getContext('2d'), W = cv.width, H = cv.height, F = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+    g.fillStyle = '#0d1015'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#c9ced6'; g.font = '600 20px ' + F; g.textBaseline = 'middle';
+    const hm = new Date().toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false });
+    g.fillText(hm, 26, 30);
+    g.fillStyle = '#ffffff'; g.font = '700 34px ' + F; g.fillText('煙火', 26, 92);
+    g.fillStyle = '#7d8592'; g.font = '400 18px ' + F; g.fillText('窗外・遠山腳', 26, 128);
+    fwRR(g, W - 104, 72, 78, 42, 21); g.fillStyle = fwOn ? '#34c759' : '#3a3f48'; g.fill();
+    g.beginPath(); g.arc(fwOn ? W - 47 : W - 83, 93, 17, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+    // 預覽：夜空裡的山和幾朵煙火
+    fwRR(g, 26, 158, W - 52, 250, 22); g.fillStyle = fwOn ? '#0b1430' : '#151a22'; g.fill();
+    g.save(); fwRR(g, 26, 158, W - 52, 250, 22); g.clip();
+    g.fillStyle = fwOn ? '#1a2440' : '#1b2029';
+    g.beginPath(); g.moveTo(26, 350); g.lineTo(90, 300); g.lineTo(150, 330); g.lineTo(220, 285); g.lineTo(290, 325); g.lineTo(334, 305); g.lineTo(334, 408); g.lineTo(26, 408); g.closePath(); g.fill();
+    if (fwOn) {
+      const burst = (cx, cy, R, col) => {
+        g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 14; g.lineWidth = 2.5;
+        for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.35, cy + Math.sin(a) * R * 0.35); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); }
+        g.shadowBlur = 0;
+      };
+      burst(120, 235, 48, '#ffc01a'); burst(235, 215, 58, '#ff48bd'); burst(185, 270, 36, '#3a78ff');
+    }
+    g.restore();
+    g.fillStyle = fwOn ? '#ffffff' : '#7d8592'; g.font = '600 24px ' + F; g.textAlign = 'center';
+    g.fillText(fwOn ? '已開啟' : '已關閉', W / 2, 450);
+    g.fillStyle = '#ffffff'; g.font = '600 22px ' + F; g.fillText('款式：' + fwStyle + '煙火', W / 2, 486); g.textAlign = 'left';
+    g.fillStyle = '#7d8592'; g.font = '400 17px ' + F;
+    g.fillText('煙火只在夜裡看得到', 26, 530);
+    g.fillText('白天打開會保持開啟，天黑後出現', 26, 558);
+    fwAppTex.needsUpdate = true;
+  }
+
+  /* ---- 2026/12/30 手機切換款式：預設實拍，另一款是原本的粒子 ---- */
+  const fwParticle = { ...fireworks };
+  let fwVideo = null;
+  const fwVideoUniforms = {
+    get uW(){ return U.uW; },
+    get tFw(){ return U.tFw; }, set tFw(v){ U.tFw.value = v.value; },
+    get uFwOn(){ return U.uFwOn; }, set uFwOn(v){ U.uFwOn.value = v.value; },
+    get uFwRect(){ return U.uFwRect; }, set uFwRect(v){ U.uFwRect.value = v.value; },
+  };
+  function fwHideAll(){
+    if (fw) fw.mode = 'idle';
+    U.uFWOn.value = 0;
+    if (fwVideo) fwVideo.stop();
+    fwKick(3);
+  }
+  fireworks.style = () => fwStyle;
+  fireworks.state = () => ({ ...fwParticle.state(), style: fwStyle, appOn: fwOn,
+    video: fwVideo ? fwVideo.state() : { loaded: false } });
+  fireworks.stop = () => {
+    fwParticle.stop();
+    fwHideAll();
+    fwOn = false;
+    return { ok: true };
+  };
+  /* 原本手動的 play／seek 仍是粒子 */
+  fireworks.play = seed => {
+    if (FW_NO_RENDER) return fwParticle.play(seed);
+    if (fwVideo) fwVideo.stop();
+    const r = fwParticle.play(seed);
+    if (r.ok) fwStyle = '粒子';
+    return r;
+  };
+  fireworks.seek = t => {
+    if (FW_NO_RENDER) return fwParticle.seek(t);
+    if (fwVideo) fwVideo.stop();
+    const r = fwParticle.seek(t);
+    if (r.ok) fwStyle = '粒子';
+    return r;
+  };
+  fireworks.setOn = v => {
+    v = !!v;
+    if (FW_NO_RENDER) { fwOn = v; return { ok: true, on: fwOn, render: false }; }
+    if (fwStyle === '粒子') return fwParticle.setOn(v);
+    if (v) {
+      if (fw) fw.mode = 'idle';
+      U.uFWOn.value = 0;
+      if (!fwVideo) fwVideo = createFireworksVideo({ uniforms: fwVideoUniforms, basePath });
+      if (!fwOn || !fwVideo.on()) fwVideo.play();
+      fwOn = true;
+    } else {
+      fwOn = false;
+      if (fwVideo) fwVideo.stop();
+    }
+    fwAppDraw();
+    return { ok: true, on: fwOn };
+  };
+  fireworks.setStyle = s => {
+    const names = new Map([['實拍', '實拍'], ['real', '實拍'], ['粒子', '粒子'], ['particle', '粒子']]);
+    const next = s === undefined || s === null ? (fwStyle === '實拍' ? '粒子' : '實拍') : names.get(s);
+    if (!next) return { ok: false, reason: 'bad_enum', message: '煙火款式只能是實拍或粒子' };
+    if (next === fwStyle) {
+      if (fwAppCv) fwAppDraw();
+      return { ok: true, style: fwStyle };
+    }
+    const wasOn = fwOn;
+    fwStyle = next;
+    if (FW_NO_RENDER) return { ok: true, style: fwStyle, render: false };
+    fwHideAll();
+    fwOn = false;
+    if (wasOn) {
+      const r = fireworks.setOn(true);
+      if (r && r.ok === false) return r;
+    } else if (fwAppCv) fwAppDraw();
+    return { ok: true, style: fwStyle };
+  };
+  fireworks.text = () => '窗外煙火' + (fwOn ? '開（' + fwStyle + '）' : '關') + (fwOn && U.uW.value.z < 0.5 ? '（現在是白天，天黑才看得到）' : '');
+  fireworks.dayText = () => fwOn && U.uW.value.z < 0.5 ? '（現在是白天，天黑才看得到）' : '';
+
   const api = {
     mesh, uniforms: U, hourOverride: null, cloud: 0.25,
+    fireworks,
     /* 2026/12/27 天氣切換：on=true 雪後全景＋冷灰天頂，false 原本全景＋原本天頂 */
     setSnow(on){
       on = !!on;
@@ -294,6 +583,7 @@ export function createOutsideView({ win, roomH, box = null, basePath = 'assets/r
     /* k = 現有的 DAY.k（日光係數 1..0.03） */
     update(dt, k){
       U.uTime.value += dt;
+      fwTick(dt);   // 2026/12/30 煙火：沒播放時直接返回
       // k -> 日／黃昏／夜 權重（等級 1,2 = 日；3 = 黃昏；4,5 = 夜；換段時跟著 DAY.k 一起淡）
       const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
       const wDay = ss(0.327, 0.613, k), wNight = 1 - ss(0.135, 0.327, k);
